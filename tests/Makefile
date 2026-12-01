@@ -11,10 +11,10 @@ pack_test: pack_test.c ../plugin/sample_convert.h
 midi_test: midi_test.c ../plugin/midi_parser_inc.h
 	$(CC) -O2 -Wall -Wextra -I../plugin -o $@ midi_test.c
 
-lifecycle_test: lifecycle_test.c ../plugin/Audio8DJ.c ../plugin/usb_engine.h
+lifecycle_test: lifecycle_test.c ../plugin/Audio8DJ.c ../plugin/usb_engine.h ../plugin/a8dj_control.h
 	$(CC) -O2 -Wall -Wextra -Werror -framework CoreAudio -framework CoreFoundation -o $@ lifecycle_test.c
 
-usb_lifecycle_test: ../firmware/audio8dj_firmware.h usb_lifecycle_test.c ../plugin/usb_engine.c ../plugin/sample_convert.h ../plugin/midi.c ../plugin/audio_ring.h ../plugin/midi_fifo.h ../plugin/status_file.h
+usb_lifecycle_test: ../firmware/audio8dj_firmware.h usb_lifecycle_test.c ../plugin/usb_engine.c ../plugin/device_link_inc.h ../plugin/a8dj_control.h ../plugin/sample_convert.h ../plugin/midi.c ../plugin/audio_ring.h ../plugin/midi_fifo.h ../plugin/status_file.h
 	$(CC) -O2 -Wall -Wextra -Werror -framework CoreAudio -framework CoreFoundation -framework IOKit -o $@ usb_lifecycle_test.c ../plugin/midi.c
 
 audio_ring_test: audio_ring_test.c ../plugin/audio_ring.h
@@ -23,7 +23,19 @@ audio_ring_test: audio_ring_test.c ../plugin/audio_ring.h
 midi_transport_test: midi_transport_test.c ../plugin/midi_fifo.h ../plugin/midi_queue.h ../plugin/status_file.h
 	$(CC) -O2 -Wall -Wextra -Werror -o $@ midi_transport_test.c
 
-test: pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi_transport_test
+control_test: control_test.c ../plugin/a8dj_control.h
+	$(CC) -O2 -Wall -Wextra -Werror -I../plugin -o $@ control_test.c
+
+config_file_test: config_file_test.swift ../app/Sources/ConfigFile.swift
+	swiftc -swift-version 5 -parse-as-library -O -o $@ config_file_test.swift ../app/Sources/ConfigFile.swift
+
+driver_client_test: driver_client_test.swift ../app/Sources/DriverClient.swift
+	swiftc -swift-version 5 -parse-as-library -O -o $@ driver_client_test.swift ../app/Sources/DriverClient.swift
+
+test: control_test config_file_test driver_client_test pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi_transport_test
+	./control_test
+	./config_file_test
+	./driver_client_test
 	./pack_test
 	@echo
 	./midi_test
@@ -31,8 +43,10 @@ test: pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi
 	./usb_lifecycle_test
 	./audio_ring_test
 	./midi_transport_test
+	bash conflict_test.sh
+	bash selftest_test.sh
 
 clean:
-	rm -f pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi_transport_test
+	rm -f control_test config_file_test driver_client_test pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi_transport_test
 
 .PHONY: all test clean

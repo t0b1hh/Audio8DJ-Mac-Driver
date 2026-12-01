@@ -14,10 +14,10 @@ DIST = ROOT / 'dist'
 VERSION = (ROOT / 'VERSION').read_text().strip()
 if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
     raise SystemExit('VERSION must be major.minor.patch')
-NAME = f'Audio8DJ-Mac-Driver-{VERSION}'
+NAME = f'hnAudio8DJ-{VERSION}'
 STAGE = BUILD / 'release' / NAME
 PAYLOAD = STAGE / 'payload'
-IDENTIFIER = 'com.sawada.audio8dj.installer'
+IDENTIFIER = 'de.hn-worx.a8dj.installer'
 
 
 def run(*args):
@@ -37,35 +37,40 @@ def sha(path):
 
 
 def main():
-    bundle = BUILD / 'Audio8DJ.driver'
+    bundle = BUILD / 'hnAudio8DJ.driver'
     midi = BUILD / 'bin/a8dj-midid'
+    tools = [BUILD / 'bin/a8dj-ctl', BUILD / 'bin/a8dj-loopback']
+    app = BUILD / 'hn Audio 8 DJ.app'
     info = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
     if info['CFBundleShortVersionString'] != VERSION:
         raise SystemExit('VERSION and plugin/Info.plist do not match')
-    for binary in (bundle / 'Contents/MacOS/Audio8DJ', midi):
+    for binary in (bundle / 'Contents/MacOS/Audio8DJ', midi, *tools, app / 'Contents/MacOS/hnAudio8DJ'):
         run('lipo', binary, '-verify_arch', 'arm64', 'x86_64')
         run('codesign', '--verify', '--strict', binary)
     if STAGE.exists():
         shutil.rmtree(STAGE)
     STAGE.mkdir(parents=True)
     DIST.mkdir(exist_ok=True)
-    copy(bundle, PAYLOAD / 'Library/Audio/Plug-Ins/HAL/Audio8DJ.driver')
+    copy(bundle, PAYLOAD / 'Library/Audio/Plug-Ins/HAL/hnAudio8DJ.driver')
     copy(midi, PAYLOAD / 'usr/local/bin/a8dj-midid')
-    copy(ROOT / 'packaging/com.sawada.audio8dj.midid.plist',
-         PAYLOAD / 'Library/LaunchAgents/com.sawada.audio8dj.midid.plist')
-    support = PAYLOAD / 'Library/Application Support/Audio8DJ'
+    for tool in tools:
+        copy(tool, PAYLOAD / 'usr/local/bin' / tool.name)
+    copy(app, PAYLOAD / 'Applications' / app.name)
+    copy(ROOT / 'packaging/de.hn-worx.a8dj.midid.plist',
+         PAYLOAD / 'Library/LaunchAgents/de.hn-worx.a8dj.midid.plist')
+    support = PAYLOAD / 'Library/Application Support/hnAudio8DJ'
     copy(ROOT / 'packaging/manage.sh', support / 'manage.sh')
     (support / 'README.txt').write_text(
-        'Audio 8 DJ Apple Silicon compatibility driver\n'
+        'hn Audio 8 DJ driver (fork of sawada256/Audio8DJ-Mac-Driver)\n'
         f'Version {VERSION}; unsigned installer, ad-hoc signed binaries.\n'
         'Uninstall (interrupts system audio):\n'
-        "sudo bash '/Library/Application Support/Audio8DJ/manage.sh' uninstall\n"
+        "sudo bash '/Library/Application Support/hnAudio8DJ/manage.sh' uninstall\n"
         'Backups and latency settings are preserved.\n')
     for name in ('install.command', 'uninstall.command'):
         copy(ROOT / 'packaging' / name, STAGE / name)
     copy(ROOT / 'scripts/set-latency.sh', STAGE / 'set-latency.command')
     copy(ROOT / 'tools/a8dj-watch.sh', STAGE / 'watch-status.command')
-    for name in ('README.md', 'README.en.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CHANGELOG.md'):
+    for name in ('README.md', 'README.de.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CHANGELOG.md'):
         copy(ROOT / name, STAGE / name)
     copy(ROOT / 'docs', STAGE / 'docs')
     copy(ROOT / 'firmware/README.md', STAGE / 'firmware/README.md')
@@ -75,7 +80,7 @@ def main():
     for path in PAYLOAD.rglob('*'):
         if path.is_dir():
             path.chmod(0o755)
-        elif path.name in ('Audio8DJ', 'a8dj-midid', 'manage.sh'):
+        elif path.stat().st_mode & 0o111:   # keep whatever the build made executable
             path.chmod(0o755)
         else:
             path.chmod(0o644)
@@ -107,19 +112,15 @@ def main():
         '--ownership', 'recommended', '--filter', r'\.DS_Store$', component)
     resources = workspace / 'resources'
     resources.mkdir()
-    (resources / 'ReadMe.html').write_text('''<!doctype html><html lang="ja"><meta charset="utf-8">
-<h1>Audio 8 DJ Mac Driver</h1>
-<p>Audio 8 DJ用の非公式オーディオ・MIDIドライバー。macOS 12以降。</p>
-<p>DAWを終了してください。導入時にMac全体の音声が一時停止します。再ビルド不要です。</p>
-<p>MIDIはログインユーザーのバックグラウンドエージェントを使用します。必要に応じてシステム設定のログイン項目で実行を許可してください。</p>
-<p>Developer ID署名・Apple公証はありません。同梱ファームウェアはMIT対象外です。</p>
-<h2>English</h2>
-<p>Unofficial audio/MIDI driver for Audio 8 DJ, targeting macOS 12 or later.</p>
+    (resources / 'ReadMe.html').write_text('''<!doctype html><html lang="en"><meta charset="utf-8">
+<h1>hn Audio 8 DJ</h1>
+<p><strong>Note:</strong> Other Audio 8 DJ drivers (sawada256 Audio8DJ-Mac-Driver, OpenA8DJ) are backed up and removed during installation, because only one driver can drive the device. Clicking Install confirms this. The backup is kept in /Library/Application Support/hnAudio8DJ/Backups.</p>
+<p>Unofficial audio/MIDI driver for Audio 8 DJ, targeting macOS 11 or later.</p>
 <p>Quit your DAW first; installation briefly interrupts system audio. No rebuilding required.</p>
 <p>MIDI uses a per-user background agent. Allow background activity in System Settings if required.</p>
 <p>No Developer ID signature or Apple notarization. Bundled firmware is excluded from MIT.</p>
-<p>削除 / Uninstall:</p>
-<pre>sudo bash '/Library/Application Support/Audio8DJ/manage.sh' uninstall</pre>
+<p>Uninstall:</p>
+<pre>sudo bash '/Library/Application Support/hnAudio8DJ/manage.sh' uninstall</pre>
 </html>''')
     # Include both the original-code license and the firmware exclusion in UI.
     (resources / 'License.txt').write_text((ROOT / 'LICENSE').read_text() + '\n\n' +
@@ -127,10 +128,10 @@ def main():
     distribution = workspace / 'Distribution.xml'
     distribution.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-<title>Audio 8 DJ Apple Silicon 互換ドライバー {VERSION}</title>
+<title>hn Audio 8 DJ {VERSION}</title>
 <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
 <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
-<volume-check><allowed-os-versions><os-version min="12.0"/></allowed-os-versions></volume-check>
+<volume-check><allowed-os-versions><os-version min="11.0"/></allowed-os-versions></volume-check>
 <readme file="ReadMe.html" mime-type="text/html"/>
 <license file="License.txt" mime-type="text/plain"/>
 <choices-outline><line choice="default"/></choices-outline>

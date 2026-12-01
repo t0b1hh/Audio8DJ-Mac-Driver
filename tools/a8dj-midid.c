@@ -1,4 +1,16 @@
-// Per-user CoreMIDI agent. The HAL plug-in owns USB; FIFOs carry MIDI bytes.
+/**
+ * @file a8dj-midid.c
+ * @brief Per-user CoreMIDI agent. The HAL plug-in owns USB; FIFOs carry MIDI bytes.
+ *
+ * Publishes the virtual source "hn Audio 8 DJ MIDI In" (bytes read from
+ * FIFO_TO_HOST, reassembled into whole messages by midi_parser_inc.h) and the
+ * virtual destination "hn Audio 8 DJ MIDI Out" (packets queued and written to
+ * FIFO_TO_DEV).
+ *
+ *   a8dj-midid [-v]        (-v logs every message in both directions)
+ *
+ * Runs until SIGINT or SIGTERM, or until a FIFO fails.
+ */
 
 #include <CoreMIDI/CoreMIDI.h>
 #include <stdatomic.h>
@@ -26,15 +38,28 @@ static MIDIEndpointRef gDest;        // host -> device
 static int             gToHostFd = -1;
 static int             gToDevFd  = -1;
 static int             gVerbose;
+/** Bytes read from FIFO_TO_HOST. */
 static unsigned long gInBytes;
+/** Bytes written to FIFO_TO_DEV. */
 static _Atomic unsigned long gOutBytes;
+/** Host packets dropped because the output queue was full. */
 static _Atomic unsigned long gDroppedPackets;
+/** Packets from CoreMIDI clients waiting to be written to FIFO_TO_DEV. */
 static A8DJ_MidiQueue gOutputQueue = { .mutex = PTHREAD_MUTEX_INITIALIZER };
-// Host time at which the bytes being parsed were read from the FIFO.
+/** Host time at which the bytes being parsed were read from the FIFO. */
 static MIDITimeStamp gStamp;
+/** Self-pipe that wakes the main loop's poll() when output was queued. */
 static int gWake[2] = {-1, -1};
 
-// ---------------------------------------------------------------- parser
+/**
+ * Parser output: delivers one complete MIDI message to the virtual source.
+ *
+ * Used as EMIT_FN by midi_parser_inc.h. Does nothing before the source exists
+ * or for an empty message.
+ *
+ * @param bytes Message bytes.
+ * @param n     Number of bytes.
+ */
 static void Emit(const uint8_t *bytes, int n)
 {
     if (!gSource || n <= 0) return;
@@ -60,7 +85,17 @@ static void Emit(const uint8_t *bytes, int n)
 #define EMIT_FN Emit
 #include "midi_parser_inc.h"
 
-// ------------------------------------------------------------ CoreMIDI out
+/**
+ * CoreMIDI read proc of the virtual destination: queues host packets for the device.
+ *
+ * Runs on a CoreMIDI thread, so it only pushes whole packets onto
+ * gOutputQueue and wakes the main loop; the FIFO write happens there. A packet
+ * that does not fit is counted in gDroppedPackets.
+ *
+ * @param pktlist Packets sent by a client.
+ * @param a       Endpoint reference context (unused).
+ * @param b       Source connection context (unused).
+ */
 static void DestReadProc(const MIDIPacketList *pktlist, void *a, void *b)
 {
     (void)a; (void)b;
@@ -85,7 +120,12 @@ static void DestReadProc(const MIDIPacketList *pktlist, void *a, void *b)
     }
 }
 
-// ---------------------------------------------------------------- plumbing
+/**
+ * Creates (if needed) and opens a MIDI FIFO, logging the error on failure.
+ *
+ * @param path FIFO path.
+ * @return File descriptor (non-blocking), or -1 on error.
+ */
 static int OpenFifo(const char *path)
 {
     int fd = A8DJ_OpenMidiFifo(path);
@@ -93,9 +133,24 @@ static int OpenFifo(const char *path)
     return fd;
 }
 
+/** Set by OnSignal() to end the main loop. */
 static volatile sig_atomic_t gStop;
+
+/**
+ * SIGINT/SIGTERM handler: requests a clean shutdown.
+ *
+ * @param s Signal number (unused).
+ */
 static void OnSignal(int s) { (void)s; gStop = 1; }
 
+/**
+ * Opens both FIFOs, creates the virtual MIDI ports and pumps bytes until stopped.
+ *
+ * @param argc Argument count.
+ * @param argv "-v" enables verbose logging; other arguments are ignored.
+ * @return 0 after a normal shutdown or a FIFO error inside the loop, 1 if
+ *         setup fails (FIFOs, wake pipe, MIDI client, or neither port created).
+ */
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++)
@@ -115,22 +170,22 @@ int main(int argc, char **argv)
             fcntl(gWake[i], F_SETFD, FD_CLOEXEC) < 0) return 1;
     }
 
-    OSStatus e = MIDIClientCreate(CFSTR("Audio 8 DJ"), NULL, NULL, &gClient);
+    OSStatus e = MIDIClientCreate(CFSTR("hn Audio 8 DJ"), NULL, NULL, &gClient);
     if (e != noErr) {
-        fprintf(stderr, "MIDIClientCreate 失敗: %d\n", (int)e);
+        fprintf(stderr, "MIDIClientCreate failed: %d\n", (int)e);
         return 1;
     }
-    e = MIDISourceCreate(gClient, CFSTR("Audio 8 DJ MIDI IN"), &gSource);
-    if (e != noErr) fprintf(stderr, "MIDISourceCreate 失敗: %d\n", (int)e);
-    e = MIDIDestinationCreate(gClient, CFSTR("Audio 8 DJ MIDI OUT"),
+    e = MIDISourceCreate(gClient, CFSTR("hn Audio 8 DJ MIDI In"), &gSource);
+    if (e != noErr) fprintf(stderr, "MIDISourceCreate failed: %d\n", (int)e);
+    e = MIDIDestinationCreate(gClient, CFSTR("hn Audio 8 DJ MIDI Out"),
                               DestReadProc, NULL, &gDest);
-    if (e != noErr) fprintf(stderr, "MIDIDestinationCreate 失敗: %d\n", (int)e);
+    if (e != noErr) fprintf(stderr, "MIDIDestinationCreate failed: %d\n", (int)e);
     if (!gSource && !gDest) return 1;
 
     ParserReset();
-    printf("Audio 8 DJ MIDI エージェント起動\n");
-    printf("  仮想ポート : Audio 8 DJ MIDI IN / Audio 8 DJ MIDI OUT\n");
-    printf("  FIFO       : %s (受信) / %s (送信)\n", FIFO_TO_HOST, FIFO_TO_DEV);
+    printf("hn Audio 8 DJ MIDI agent started\n");
+    printf("  virtual ports : hn Audio 8 DJ MIDI In / hn Audio 8 DJ MIDI Out\n");
+    printf("  FIFO          : %s (receive) / %s (send)\n", FIFO_TO_HOST, FIFO_TO_DEV);
     fflush(stdout);
 
     // CoreMIDI callbacks enqueue whole packets. This ordinary thread retries
@@ -167,7 +222,7 @@ int main(int argc, char **argv)
         } else if (n < 0 && errno != EAGAIN && errno != EINTR) break;
     }
 
-    printf("\n終了 (受信 %lu バイト / 送信 %lu バイト / 送信欠落 %lu パケット)\n",
+    printf("\nexit (received %lu bytes / sent %lu bytes / send drops %lu packets)\n",
            gInBytes, (unsigned long)gOutBytes, (unsigned long)gDroppedPackets);
     if (gSource) MIDIEndpointDispose(gSource);
     if (gDest)   MIDIEndpointDispose(gDest);

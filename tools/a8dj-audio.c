@@ -1,15 +1,26 @@
-// a8dj-audio — inspect the Audio 8 DJ CoreAudio device from outside coreaudiod.
-//
-// The device name is cached by CoreAudio, so it cannot be used to report live
-// state. This queries the properties that actually matter for getting the ring
-// buffer phase right: stream counts, latency, safety offset and running state.
-//
-// Build: make a8dj-audio
+/**
+ * @file a8dj-audio.c
+ * @brief Inspect the Audio 8 DJ CoreAudio device from outside coreaudiod.
+ *
+ * The device name is cached by CoreAudio, so it cannot be used to report live
+ * state. This queries the properties that actually matter for getting the ring
+ * buffer phase right: stream counts, latency, safety offset and running state.
+ *
+ * Build: scripts/build.sh
+ */
 
 #include <CoreAudio/CoreAudio.h>
 #include <stdio.h>
 #include <string.h>
 
+/**
+ * Finds a CoreAudio device by UID by walking the system's device list.
+ *
+ * Only the first 64 devices are checked.
+ *
+ * @param uidWanted Device UID to match, e.g. "hnAudio8DJ:0".
+ * @return The device's AudioObjectID, or kAudioObjectUnknown if not found.
+ */
 static AudioObjectID FindDevice(const char *uidWanted)
 {
     AudioObjectPropertyAddress addr = {
@@ -43,6 +54,14 @@ static AudioObjectID FindDevice(const char *uidWanted)
     return kAudioObjectUnknown;
 }
 
+/**
+ * Reads a UInt32 device property on element main.
+ *
+ * @param dev   Device to query.
+ * @param sel   Property selector.
+ * @param scope Property scope (global, input or output).
+ * @return The value, or (UInt32)-1 if the read fails (printed as 4294967295).
+ */
 static UInt32 U32(AudioObjectID dev, AudioObjectPropertySelector sel, AudioObjectPropertyScope scope)
 {
     UInt32 v = 0, s = sizeof(v);
@@ -51,32 +70,44 @@ static UInt32 U32(AudioObjectID dev, AudioObjectPropertySelector sel, AudioObjec
     return v;
 }
 
+/**
+ * Prints the total channel and buffer count of the stream configuration in one scope.
+ *
+ * @param dev   Device to query.
+ * @param scope kAudioObjectPropertyScopeInput or kAudioObjectPropertyScopeOutput.
+ * @param label Row label printed in front of the counts.
+ */
 static void ReportChannels(AudioObjectID dev, AudioObjectPropertyScope scope, const char *label)
 {
     AudioObjectPropertyAddress a = { kAudioDevicePropertyStreamConfiguration, scope,
                                      kAudioObjectPropertyElementMain };
     UInt32 size = 0;
     if (AudioObjectGetPropertyDataSize(dev, &a, 0, NULL, &size) != noErr || size == 0) {
-        printf("  %-8s : (取得不可)\n", label);
+        printf("  %-8s : (unavailable)\n", label);
         return;
     }
     unsigned char storage[4096];
     if (size > sizeof(storage)) size = sizeof(storage);
     if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &size, storage) != noErr) {
-        printf("  %-8s : (取得失敗)\n", label);
+        printf("  %-8s : (read failed)\n", label);
         return;
     }
     AudioBufferList *bl = (AudioBufferList *)storage;
     UInt32 ch = 0;
     for (UInt32 i = 0; i < bl->mNumberBuffers; i++) ch += bl->mBuffers[i].mNumberChannels;
-    printf("  %-8s : %u ch (%u バッファ)\n", label, ch, bl->mNumberBuffers);
+    printf("  %-8s : %u ch (%u buffers)\n", label, ch, bl->mNumberBuffers);
 }
 
+/**
+ * Prints name, sample rate, running state, channels and timing of "hnAudio8DJ:0".
+ *
+ * @return 0 on success, 2 if the device is not found.
+ */
 int main(void)
 {
-    AudioObjectID dev = FindDevice("Audio8DJ:0");
+    AudioObjectID dev = FindDevice("hnAudio8DJ:0");
     if (dev == kAudioObjectUnknown) {
-        fprintf(stderr, "Audio8DJ:0 が CoreAudio に見つかりません。\n");
+        fprintf(stderr, "hnAudio8DJ:0 not found in CoreAudio.\n");
         return 2;
     }
     printf("AudioObjectID : %u\n", dev);
@@ -89,7 +120,7 @@ int main(void)
         char buf[256];
         CFStringGetCString(name, buf, sizeof(buf), kCFStringEncodingUTF8);
         CFRelease(name);
-        printf("名前          : %s\n", buf);
+        printf("name          : %s\n", buf);
     }
 
     Float64 rate = 0; s = sizeof(rate);
@@ -97,24 +128,24 @@ int main(void)
                                       kAudioObjectPropertyScopeGlobal,
                                       kAudioObjectPropertyElementMain };
     AudioObjectGetPropertyData(dev, &ra, 0, NULL, &s, &rate);
-    printf("サンプルレート: %.0f Hz\n", rate);
-    printf("動作中        : %u\n", U32(dev, kAudioDevicePropertyDeviceIsRunning,
+    printf("sample rate   : %.0f Hz\n", rate);
+    printf("running       : %u\n", U32(dev, kAudioDevicePropertyDeviceIsRunning,
                                        kAudioObjectPropertyScopeGlobal));
 
-    printf("\nチャンネル構成:\n");
-    ReportChannels(dev, kAudioObjectPropertyScopeInput,  "入力");
-    ReportChannels(dev, kAudioObjectPropertyScopeOutput, "出力");
+    printf("\nchannels:\n");
+    ReportChannels(dev, kAudioObjectPropertyScopeInput,  "input");
+    ReportChannels(dev, kAudioObjectPropertyScopeOutput, "output");
 
-    printf("\nタイミング (フレーム):\n");
-    printf("  入力 latency      : %u\n", U32(dev, kAudioDevicePropertyLatency,
+    printf("\ntiming (frames):\n");
+    printf("  input latency      : %u\n", U32(dev, kAudioDevicePropertyLatency,
                                              kAudioObjectPropertyScopeInput));
-    printf("  出力 latency      : %u\n", U32(dev, kAudioDevicePropertyLatency,
+    printf("  output latency     : %u\n", U32(dev, kAudioDevicePropertyLatency,
                                              kAudioObjectPropertyScopeOutput));
-    printf("  入力 safetyOffset : %u\n", U32(dev, kAudioDevicePropertySafetyOffset,
+    printf("  input safetyOffset : %u\n", U32(dev, kAudioDevicePropertySafetyOffset,
                                              kAudioObjectPropertyScopeInput));
-    printf("  出力 safetyOffset : %u\n", U32(dev, kAudioDevicePropertySafetyOffset,
+    printf("  output safetyOffset: %u\n", U32(dev, kAudioDevicePropertySafetyOffset,
                                              kAudioObjectPropertyScopeOutput));
-    printf("  バッファフレーム  : %u\n", U32(dev, kAudioDevicePropertyBufferFrameSize,
+    printf("  buffer frames      : %u\n", U32(dev, kAudioDevicePropertyBufferFrameSize,
                                              kAudioObjectPropertyScopeGlobal));
     return 0;
 }

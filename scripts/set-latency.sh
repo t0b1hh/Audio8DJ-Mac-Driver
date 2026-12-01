@@ -12,22 +12,21 @@ CONF=/Users/Shared/audio8dj.conf
 
 usage() {
     cat <<'EOF'
-使い方 / Usage: bash set-latency.sh [safe|mid|low|fast|show] [--restart]
+Usage: bash set-latency.sh [safe|mid|low|fast|show] [--restart]
 
-safe : 標準・安定性優先 (2 ms × 4 転送) / default, larger USB queue
-mid  : 中間 (2 ms × 3) / intermediate queue
-low  : 低レイテンシ (1 ms × 4) / smaller queue
-fast : 最小レイテンシ (1 ms × 3, 入力余裕 0.5 ms) / smallest measured-stable
-show : 設定と状態を表示 / show configuration and status
+safe : 2 ms x 4 transfers, largest USB queue, most tolerant
+mid  : 2 ms x 3, intermediate queue
+low  : 1 ms x 4, smaller queue (default)
+fast : 1 ms x 3, 0.5 ms input slack; resynced on an M3 Pro / macOS 15
+show : show configuration, live status and the event log tail
 
-設定はデバイスを使うアプリがすべて止まった時点で反映されます。
 The profile applies once every app has stopped using the device.
---restart を付けると coreaudiod を再起動して即座に反映します（全アプリの音声が止まります）。
-DAWのバッファ設定は別に調整します。音切れがあれば low か safe に戻してください。
-DAW buffer size is separate. Go back to low or safe if you hear dropouts.
+--restart restarts coreaudiod to apply it at once (all audio stops briefly).
+The DAW buffer size is separate. Go back to low or safe if you hear dropouts.
 
-fast の実測 (48 kHz, 出力7/8→入力7/8 ループバック): バッファ32で往復 6.7 ms、
-バッファ16で 6.0 ms、5分間 音切れなし。負荷の高い Mac では low の方が安全です。
+Measured on an M3 Pro / macOS 15 (48 kHz, buffer 64, 5 minutes, Chrome and
+UA Connect quit): low 9.6 ms round trip, no resync; fast 8.2 ms, ~100
+resyncs. Upstream measured fast clean on its Mac (6.7 ms at buffer 32).
 EOF
 }
 
@@ -55,28 +54,28 @@ case "${1:-}" in
 safe|mid|low|fast) write_profile "$1" ;;
 show)
     if [ -f "$CONF" ]; then
-        echo "設定ファイル $CONF:"
+        echo "config file $CONF:"
         cat "$CONF"
     else
-        echo "設定ファイルなし → 既定の safe で動作します"
+        echo "no config file: the driver runs its default, low"
     fi
     echo
-    echo "実行中の状態 (/tmp/a8dj-status.txt):"
-    [ -f /tmp/a8dj-status.txt ] && cat /tmp/a8dj-status.txt || echo "  (未起動)"
+    echo "live status (/tmp/a8dj-status.txt):"
+    [ -f /tmp/a8dj-status.txt ] && cat /tmp/a8dj-status.txt || echo "  (not running)"
     echo
-    echo "イベントログ末尾 (/tmp/a8dj-events.log):"
-    [ -f /tmp/a8dj-events.log ] && tail -n 20 /tmp/a8dj-events.log || echo "  (なし)"
+    echo "event log tail (/tmp/a8dj-events.log):"
+    [ -f /tmp/a8dj-events.log ] && tail -n 20 /tmp/a8dj-events.log || echo "  (none)"
     exit 0
     ;;
 *) usage; exit 1 ;;
 esac
 
 chmod 666 "$CONF" 2>/dev/null || true
-echo "$CONF に $1 を書きました。"
+echo "wrote $1 to $CONF."
 if [ "${2:-}" = --restart ]; then
-    echo "coreaudiod を再起動します (sudo が必要です)..."
+    echo "restarting coreaudiod (needs sudo)..."
     sudo killall coreaudiod
-    echo "完了。デバイスを選び直してから再生してください。"
+    echo "done. Re-select the device before playing."
 else
-    echo "Audio 8 DJ を使っているアプリをすべて止めると反映されます（coreaudiod の再起動は不要）。"
+    echo "applies once every app using hn Audio 8 DJ has stopped (no coreaudiod restart needed)."
 fi

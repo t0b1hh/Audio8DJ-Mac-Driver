@@ -1,58 +1,76 @@
-# Audio 8 DJ Mac Driver
+# hn Audio 8 DJ
 
-[English](README.en.md) · [インストール](docs/installation.md) · [困ったとき](docs/troubleshooting.md)
+[Deutsch](README.de.md) · [Japanese (upstream original)](README.ja.md) · [Hardware test](docs/hardware-test.md)
 
-Native Instruments **Audio 8 DJ** をApple Silicon Macで使うための非公式オーディオ・MIDIドライバーです。メーカーの公式製品ではありません。
+Unofficial audio and MIDI driver for the Native Instruments **Audio 8 DJ** on macOS 11 Big Sur through current macOS, Intel and Apple Silicon. Built for DJing with Traktor (timecode vinyl / DVS) and producing (Traktor, Bitwig, Ableton …). Not an official Native Instruments product.
 
-## ダウンロードと導入
+Fork of [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Mac-Driver) adding:
 
-GitHubのこのリポジトリの **Releases** から `Audio8DJ-Mac-Driver-0.1.0-unsigned.pkg` または `Audio8DJ-Mac-Driver-0.1.0.zip` を取得してください。公開者はこれらのファイルをReleaseに添付します。
+- **MIDI independent of audio:** MIDI in/out works as soon as the device is plugged in, no audio stream required.
+- **Software input selection:** timecode vinyl, timecode CD/line or phono, ground lift per mode, front-panel switch lock. The last known state is restored on the next connection.
+- **Low latency by default:** `low` profile (1 ms × 4 transfers), measured 9.6 ms round trip at a 64-frame buffer, 5 minutes without a dropout (M3 Pro, macOS 15). `fast` (1 ms × 3) is still available but was not stable there.
+- **Menu bar app** "hn Audio 8 DJ": status and input mode in the menu; a settings window for every individual value (ground lifts, lock, each latency key, diagnostics, loopback measurement).
+- **Universal binaries** (arm64 + x86_64), macOS 11 and later.
 
-1. DAWを終了し、音声を使う作業を保存します。
-2. `.pkg` を開いてインストールします。ZIPの場合は全体を展開して `install.command` を実行します。
-3. Audio 8 DJを接続し、数秒待ちます。「システム設定 → サウンド → 出力」またはDAWで **Audio 8 DJ** を選択します。
-4. MIDIを使う場合は、[MIDIとmacOSの許可設定](docs/permissions.md)を確認します。
+## Differences from sawada256's original
 
-**配布物からの導入に再ビルド・Xcode・Pythonは不要です。** GitHubの「Code → Download ZIP」はソース用で、ビルド済みインストーラーとは異なります。
+| | [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Mac-Driver) | hn Audio 8 DJ (this fork) |
+|---|---|---|
+| macOS | 12 Monterey and later | 11 Big Sur and later |
+| Architecture | Universal (arm64 + x86_64), Apple Silicon first | Universal (arm64 + x86_64), Intel and Apple Silicon |
+| MIDI | only while an app streams audio | as soon as the device is plugged in, independent of audio |
+| Input mode (timecode vinyl / CD-line / phono) | front panel only | also in software (app, `a8dj-ctl`), restored on reconnect |
+| Ground lifts, front-panel switch lock | – | adjustable |
+| Front-panel switch | firmware counts contact bounce as extra presses | debounced in the driver (400 ms) |
+| User interface | – | menu bar app: status, input mode, settings, loopback measurement |
+| Default latency profile | `safe` (2 ms × 4, 15.5 ms round trip*) | `low` (1 ms × 4, 9.6 ms round trip*) |
+| Diagnostics | status file, event log | also `a8dj-ctl status/get/set/watch/midiloop/usb`, warning about other programs holding the device (Chrome, UA Connect), `make hwtest` |
+| Installer | – | backs up and removes other Audio 8 DJ drivers (sawada256, OpenA8DJ) |
+| Device name | `Audio 8 DJ` | `hn Audio 8 DJ` (re-assign setups and MIDI mappings once) |
+| Tool and installer language | Japanese / English | English |
 
-Developer ID署名・Apple公証はありません。ダウンロード後のmacOSの確認操作が必要になる場合があります。[詳しい手順](docs/installation.md)をご覧ください。
+\* Measured on an M3 Pro, macOS 15, 48 kHz, buffer 64, output A to input C. The audio engine and firmware upload come from sawada256; both drivers showed the same dropouts while Chrome was running.
 
-## 対応機能
+## Install
 
-- 8入力・8出力、44.1 / 48 / 88.2 / 96 kHz。
-- CoreAudio向けFloat32ストリーム、USB側24bit音声。
-- USB接続に応じたオーディオ装置の追加・除去。
-- MIDI IN / OUT（ログインユーザーの常駐エージェントを使用）。
-- 必要な機器ファームウェアを内蔵。接続時に機器のRAMへ転送します。
+1. Quit DAWs and Traktor.
+2. Open `hnAudio8DJ-<version>-unsigned.pkg`, or unzip and run `install.command`.
+3. **Other Audio 8 DJ drivers** (sawada256, OpenA8DJ) are backed up and removed, since only one driver can drive the device. `install.command` asks first; the pkg says so on its first page.
+4. Plug in the Audio 8 DJ and select **hn Audio 8 DJ** in your DAW or Traktor.
+5. Re-assign existing Traktor/DAW setups and MIDI mappings to the new device name once.
 
-## 動作条件と制約
+Ad-hoc signed, not notarized: macOS may ask on first open (right-click → Open).
 
-macOS 12以降をビルド対象とし、arm64 / x86_64のUniversalバイナリを生成します。主対象はApple Siliconです。全Mac・全macOS・全DAWでの互換性を保証するものではありません。Intel実機、別Macへのダウンロード経由の導入、スリープ復帰などの検証範囲は [互換性](docs/compatibility.md) に記載しています。
+Uninstall: `sudo bash '/Library/Application Support/hnAudio8DJ/manage.sh' uninstall`
 
-メニューバーのサウンド一覧に出ない場合でも、システム設定のサウンド画面で選択して再生できる場合があります。MIDIの実際のUSB送受信には音声ストリームの稼働が必要です。MIDI仮想ポートは未接続でも表示されます。
+## Use
 
-## ソースからビルド
+- **Menu bar:** gray = not connected, green = connected, yellow = dropouts/resyncs in the last 10 s. Choose the input mode from the menu.
+- **Settings:** ground lifts, lock, latency. Latency values apply once no app uses the device; sample rate and buffer size are set in the DAW.
+- **Terminal:** `a8dj-ctl status | get | set mode=phono | watch | midiloop`.
+- **Dropouts:** quit Google Chrome and UA Connect; they hold the device and delay its audio. The menu bar app warns when this happens ([details](docs/troubleshooting.md#other-programs-holding-the-device)).
+- **Latency profiles:** `bash scripts/set-latency.sh low|fast|mid|safe|show` (`/Users/Shared/audio8dj.conf`).
 
-Xcode Command Line Tools、Python 3、macOSが必要です。
+## Build from source
+
+Xcode Command Line Tools and Python 3:
+
+| Command | What it does |
+|---|---|
+| `make build` | Builds driver, tools and app into `build/` and writes the pkg to `dist/` |
+| `make install` | Installs the last built pkg with `sudo installer`; builds nothing |
+| `make test` | Tests only, no USB hardware needed |
+| `make release` | Tests, build and package checks (ZIP, pkg, checksums), for distributable packages |
+| `make hwtest` | Device self-test with loopback cables: MIDI OUT→IN, output A 1/2→input C 5/6, B 3/4→D 7/8. Checks MIDI with and without audio, latency, level, dropouts |
+
+Usual cycle:
 
 ```sh
-make build    # build/ にドライバーと実行ファイル
-make test     # USB実機を操作しないテスト
-make release  # dist/ にZIP・pkg・チェックサムを生成し検査
+make build && make install
 ```
 
-このリポジトリ内のファイルだけでビルドできます。通常のソース取得にはGitサブモジュール・Git LFSは不要です。
+`make install` first prints the pkg's build time so a forgotten `make build` stands out; without a pkg it stops with "run make build first". Replug the device afterwards.
 
-## 文書
+## Origin and license
 
-- [導入・更新・削除 / Installation](docs/installation.md)
-- [MIDI常駐・バックグラウンド・録音許可 / Permissions](docs/permissions.md)
-- [トラブルシューティング / Troubleshooting](docs/troubleshooting.md)
-- [動作条件・既知の制約 / Compatibility](docs/compatibility.md)
-- [構成・開発 / Development](docs/development.md)
-- [リリース作成 / Releasing](docs/releasing.md)
-- [変更履歴 / Changelog](CHANGELOG.md)
-
-## ライセンス
-
-独自コードと文書は [MIT](LICENSE)。同梱ファームウェアはMITの対象外で、権利は各権利者に帰属します。[第三者に関する表示](THIRD_PARTY_NOTICES.md)と[ファームウェア説明](firmware/README.md)をご確認ください。
+Original code and documentation (sawada256's and this fork's additions) are [MIT](LICENSE). The embedded firmware is not MIT, see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md). The control byte layout comes as protocol knowledge from Linux `snd-usb-caiaq` and OpenA8DJ; no code was taken from either.

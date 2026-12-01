@@ -1,4 +1,11 @@
-// FIFO transport between the HAL USB owner and the per-user CoreMIDI agent.
+/**
+ * @file midi.c
+ * @brief FIFO transport between the HAL USB owner and the per-user CoreMIDI agent.
+ *
+ * One ordinary (not time-constraint) thread moves bytes both ways: FIFO to
+ * device through A8DJ_UsbMidiSend, and the USB engine's receive ring to the
+ * to-host FIFO. See midi.h.
+ */
 
 #include "midi.h"
 #include "midi_fifo.h"
@@ -13,28 +20,46 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define FIFO_TO_HOST "/tmp/a8dj-midi-tohost"
-#define FIFO_TO_DEV  "/tmp/a8dj-midi-todev"
+#define FIFO_TO_HOST "/tmp/a8dj-midi-tohost"   ///< device to agent bytes
+#define FIFO_TO_DEV  "/tmp/a8dj-midi-todev"    ///< agent to device bytes
 
-static _Atomic int  gToHostFd = -1;
-static int          gToDevFd  = -1;
-static pthread_t    gThread;
-static _Atomic int  gThreadValid;
-static _Atomic int gRun;
-static _Atomic unsigned gDropped;
-static pthread_mutex_t gLifecycleMutex = PTHREAD_MUTEX_INITIALIZER;
+static _Atomic int  gToHostFd = -1;   ///< to-host FIFO, opened by A8DJ_MidiInit
+static int          gToDevFd  = -1;   ///< to-device FIFO, opened lazily by the MIDI thread
+static pthread_t    gThread;          ///< the MIDI thread
+static _Atomic int  gThreadValid;     ///< gThread exists and must be joined
+static _Atomic int gRun;              ///< cleared to make the MIDI thread exit
+static _Atomic unsigned gDropped;     ///< failed sends/writes in either direction
+static pthread_mutex_t gLifecycleMutex = PTHREAD_MUTEX_INITIALIZER;   ///< serializes Init/Teardown
+static int gWake[2] = { -1, -1 };      // device link -> MIDI thread wakeup
 
-// O_RDWR rather than O_WRONLY/O_RDONLY so the FIFO always has both ends open:
-// no ENXIO when the agent is not running yet, and no SIGPIPE when it exits.
-// Changing this process's SIGPIPE disposition is not an option, it is shared
-// with everything else Apple's driver host does.
+/**
+ * Opens a FIFO via A8DJ_OpenMidiFifo.
+ *
+ * O_RDWR rather than O_WRONLY/O_RDONLY so the FIFO always has both ends open:
+ * no ENXIO when the agent is not running yet, and no SIGPIPE when it exits.
+ * Changing this process's SIGPIPE disposition is not an option, it is shared
+ * with everything else Apple's driver host does.
+ *
+ * @param path FIFO path.
+ * @return Descriptor, or -1 on failure.
+ */
 static int OpenFifo(const char *path)
 {
     return A8DJ_OpenMidiFifo(path);
 }
 
-// Host -> device. Blocking USB writes are fine here: this is an ordinary
-// thread, deliberately not the time-constraint streaming one.
+/**
+ * MIDI thread body: host to device and device to host.
+ *
+ * Blocking USB writes are fine here: this is an ordinary thread, deliberately
+ * not the time-constraint streaming one. Sends at most 60 bytes per
+ * MIDI_WRITE, retries transient failures for about 40 ms, and sleeps in
+ * poll() on the FIFO and the wakeup pipe when idle (2 ms timeout while
+ * streaming, 200 ms otherwise). Runs until gRun is cleared.
+ *
+ * @param arg Unused.
+ * @return NULL.
+ */
 static void *MidiThread(void *arg)
 {
     (void)arg;
@@ -80,17 +105,29 @@ static void *MidiThread(void *arg)
         // this thread used to wake 500 times a second inside coreaudiod for
         // nothing.
         if (!busy) {
-            struct pollfd p = { .fd = gToDevFd, .events = POLLIN };
-            if (poll(&p, 1, A8DJ_UsbMidiActive() ? 2 : 200) < 0) usleep(2 * 1000);
+            struct pollfd p[2] = { { .fd = gToDevFd, .events = POLLIN },
+                                   { .fd = gWake[0], .events = POLLIN } };
+            if (poll(p, gWake[0] >= 0 ? 2 : 1, A8DJ_UsbMidiActive() ? 2 : 200) < 0) usleep(2 * 1000);
+            if (gWake[0] >= 0 && (p[1].revents & POLLIN)) {
+                char drain[64];
+                while (read(gWake[0], drain, sizeof(drain)) > 0) {}
+            }
         }
     }
     return NULL;
 }
 
+/** See midi.h. */
 int A8DJ_MidiInit(void)
 {
     pthread_mutex_lock(&gLifecycleMutex);
     if (gToHostFd < 0) gToHostFd = OpenFifo(FIFO_TO_HOST);
+    if (gWake[0] < 0 && pipe(gWake) == 0) {
+        for (int i = 0; i < 2; i++) {
+            fcntl(gWake[i], F_SETFL, O_NONBLOCK);
+            fcntl(gWake[i], F_SETFD, FD_CLOEXEC);
+        }
+    }
     if (!gThreadValid) {
         gRun = 1;
         if (pthread_create(&gThread, NULL, MidiThread, NULL) == 0) gThreadValid = 1;
@@ -101,6 +138,7 @@ int A8DJ_MidiInit(void)
     return result;
 }
 
+/** See midi.h. */
 void A8DJ_MidiTeardown(void)
 {
     pthread_mutex_lock(&gLifecycleMutex);
@@ -111,17 +149,28 @@ void A8DJ_MidiTeardown(void)
     pthread_mutex_unlock(&gLifecycleMutex);
 }
 
+/** See midi.h. */
+void A8DJ_MidiWake(void)
+{
+    if (gWake[1] >= 0) (void)!write(gWake[1], "", 1);
+}
+
+/** See midi.h. */
 const char *A8DJ_MidiStatus(void)
 {
     static _Thread_local char buf[128];
-    snprintf(buf, sizeof(buf), "%s%s  (a8dj-midid が仮想ポートを作ります)",
-             (gToHostFd >= 0 && gThreadValid) ? "FIFO ok" : "FIFO 失敗",
-             gDropped ? " 取りこぼしあり" : "");
+    snprintf(buf, sizeof(buf), "%s%s  (a8dj-midid creates the virtual ports)",
+             (gToHostFd >= 0 && gThreadValid) ? "FIFO ok" : "FIFO failed",
+             gDropped ? " bytes dropped" : "");
     return buf;
 }
 
-// Device -> host. Called only by MidiThread after draining the USB ring.
-// Teardown joins that thread before closing the descriptors.
+/**
+ * Device to host; see midi.h.
+ *
+ * Called only by MidiThread after draining the USB ring. Teardown joins that
+ * thread before closing the descriptors.
+ */
 void A8DJ_MidiFromDevice(const uint8_t *bytes, int count)
 {
     if (!bytes || gToHostFd < 0 || count <= 0) return;
