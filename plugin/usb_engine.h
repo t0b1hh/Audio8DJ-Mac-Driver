@@ -16,6 +16,7 @@
 
 #include <CoreAudio/CoreAudioTypes.h>
 #include <stdint.h>
+#include "device_name_inc.h"
 #include "a8dj_control.h"
 
 #define A8DJ_CHANNELS  8   ///< Interleaved channels per frame in each ring and direction.
@@ -234,6 +235,7 @@ typedef struct {
     int      ep1LastCmd, ep1LastResult;     // last EP1 IN command byte and IOReturn
     unsigned ctlChanges;                    // control state changes seen (switch bounce shows as >1)
     char     foreignClients[128];           // other programs holding the device, ", "-separated
+    char     serial[32];                    // USB serial number of the last ready device, "" if never seen
     unsigned resyncsIn, resyncsOut, inStarve, outStarve, midiSendFails, midiLost; ///< stream resyncs, ring starvations, MIDI send failures, MIDI bytes lost to a full ring
     long     clockErrMaxUs;     ///< largest clock error seen, in microseconds
     int      uframes, nbuf, inNbuf, inMarginUs, outMarginUs, hwLatencyInUs, hwLatencyOutUs; ///< active latency configuration
@@ -257,6 +259,16 @@ void A8DJ_UsbGetStats(A8DJ_Stats *out);
  * @param cap Capacity of @p buf in bytes.
  */
 void A8DJ_UsbControlHistory(char *buf, size_t cap);
+
+/**
+ * Name of the device from the config file (see device_name_inc.h), for the
+ * serial number of the last ready device. Re-reads the file only after it or
+ * the serial number changed. Called from the HAL presence worker.
+ *
+ * @param out  Receives the name, A8DJ_DEFAULT_NAME without a matching line.
+ * @param size Size of @p out.
+ */
+void A8DJ_UsbDeviceName(char *out, size_t size);
 
 /**
  * Short human-readable engine state ("idle" until something sets one).

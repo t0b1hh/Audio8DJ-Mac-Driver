@@ -1036,6 +1036,21 @@ static void TestForeignClients(void)
     SetForeignClients("");
 }
 
+/** The USB serial number reaches the stats without the device's trailing padding. */
+static void TestSerialNumber(void)
+{
+    SetSerial("SN-KT9FS65MTQ   ");
+    A8DJ_Stats st;
+    A8DJ_UsbGetStats(&st);
+    assert(!strcmp(st.serial, "SN-KT9FS65MTQ"));
+    char name[A8DJ_NAME_MAX];
+    A8DJ_UsbDeviceName(name, sizeof(name));                   // no config file
+    assert(!strcmp(name, A8DJ_DEFAULT_NAME));
+    SetSerial("");
+    A8DJ_UsbGetStats(&st);
+    assert(!strcmp(st.serial, ""));
+}
+
 /** Without a config file the engine uses the low profile; presets set their documented values. */
 static void TestDefaultIsLow(void)
 {
@@ -1100,6 +1115,7 @@ int main(int argc, char **argv)
     TestArrivalWritesDefaults();
     TestFirstReplyBeforeRestoreArms();
     TestForeignClients();
+    TestSerialNumber();
     TestPollDoesNotPostReader();
     TestStateFileIsOpenedSafely();
     TestLinkBackoff();

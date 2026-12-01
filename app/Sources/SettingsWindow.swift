@@ -1,42 +1,53 @@
 import AppKit
 
-/// Every individual setting: ground lifts, lock, latency keys, diagnostics.
+/// Every individual setting: device name, ground lifts, lock, latency keys, diagnostics.
 ///
 /// The window is built lazily on first ``show()`` and kept (not released) when closed.
 final class SettingsWindow: NSObject, NSTextFieldDelegate {
     /// Profile menu title for "no preset" (custom values).
-    private static let custom = "eigene"
+    private static let custom = L("custom")
     /// Keys a preset sets; editing one of them switches the profile menu to ``custom``.
     private static let profileKeys: Set<String> = ["uframes", "nbuf", "in_margin_us"]
     /// UI labels for the latency keys.
     private static let labels: [String: String] = [
-        "uframes": "Transfergröße (Mikroframes, 8 = 1 ms)",
-        "nbuf": "Transfers in Flug (OUT)",
-        "in_nbuf": "Transfers in Flug (IN)",
-        "in_margin_us": "Eingangs-Reserve (µs)",
-        "out_margin_us": "Ausgangs-Reserve (µs)",
-        "hw_latency_in_us": "HW-Latenz melden, Eingang (µs)",
-        "hw_latency_out_us": "HW-Latenz melden, Ausgang (µs)",
+        "uframes": L("Transfer size (microframes, 8 = 1 ms)"),
+        "nbuf": L("Transfers in flight (OUT)"),
+        "in_nbuf": L("Transfers in flight (IN)"),
+        "in_margin_us": L("Input margin (µs)"),
+        "out_margin_us": L("Output margin (µs)"),
+        "hw_latency_in_us": L("Reported HW latency, input (µs)"),
+        "hw_latency_out_us": L("Reported HW latency, output (µs)"),
     ]
     /// Boolean control keys with their checkbox titles.
-    private static let lifts = [("liftVinyl", "Ground Lift bei TC Vinyl"), ("liftCdLine", "Ground Lift bei TC CD/Line"),
-                                ("liftPhono", "Ground Lift bei Phono"), ("lock", "Schalter am Gerät sperren")]
+    private static let lifts = [("liftVinyl", L("Ground lift for TC vinyl")), ("liftCdLine", L("Ground lift for TC CD/line")),
+                                ("liftPhono", L("Ground lift for phono")), ("lock", L("Lock the front-panel switch"))]
     /// LaunchAgent that starts the app at login; its presence is the checkbox state.
     private static let agentPath = NSHomeDirectory() + "/Library/LaunchAgents/de.hn-worx.a8dj.app.plist"
 
     private let driver: DriverClient
     private var window: NSWindow?
+    private let tabs = NSTabView()
+    /// One page per tab; the window is sized for the larger one (``fitWindow()``).
+    private var pages: [NSStackView] = []
     /// Checkboxes by control key.
     private var checks: [String: NSButton] = [:]
     /// Text fields by latency key; empty means the driver default.
     private var fields: [String: NSTextField] = [:]
     /// Preset menu: ``ConfigFile/presets`` plus ``custom``.
     private let profile = NSPopUpButton()
+    /// Language menu: ``AppLanguage/allCases`` in order.
+    private let language = NSPopUpButton()
+    /// The connected device's own name (`name.<serial>=`); empty means the default.
+    private let nameField = NSTextField(string: "")
+    private let nameSave = NSButton(title: L("Save"), target: nil, action: nil)
+    private let serialLabel = NSTextField(wrappingLabelWithString: "")
+    /// Serial number the name field was loaded for.
+    private var nameSerial = ""
     private let diagnostics = NSTextField(labelWithString: "")
     private let loopbackOutput = NSTextView()
-    private let loopbackButton = NSButton(title: "Loopback-Test…", target: nil, action: nil)
-    private let adoptButton = NSButton(title: "Als HW-Latenz übernehmen", target: nil, action: nil)
-    private let loginCheck = NSButton(checkboxWithTitle: "Beim Anmelden starten", target: nil, action: nil)
+    private let loopbackButton = NSButton(title: L("Loopback test…"), target: nil, action: nil)
+    private let adoptButton = NSButton(title: L("Use as HW latency"), target: nil, action: nil)
+    private let loginCheck = NSButton(checkboxWithTitle: L("Start at login"), target: nil, action: nil)
     /// Hardware latency from the last successful loopback run, ready to adopt.
     private var measured: (inUs: Int, outUs: Int)?
     private var loopbackRunning = false
@@ -49,11 +60,28 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
 
     /// Builds the window if needed, reloads the config file and brings the window to front.
     func show() {
-        if window == nil { build() }
+        let firstShow = window == nil
+        if firstShow { build() }
+        loadName()
         loadLatency()
-        refresh()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        refresh()
+        if firstShow { window?.center() }   // after fitWindow() gave it its real size
+    }
+
+    /// Sizes the window for the larger tab page, so switching tabs never
+    /// resizes it. Measured once the labels hold their text: the serial number
+    /// hint and the diagnostics are empty while the window is built.
+    private func fitWindow() {
+        guard let window, let contentView = window.contentView else { return }
+        contentView.layoutSubtreeIfNeeded()
+        let sizes = pages.map(\.fittingSize)
+        let chrome = NSSize(width: contentView.frame.width - tabs.contentRect.width,
+                            height: contentView.frame.height - tabs.contentRect.height)
+        let size = NSSize(width: (sizes.map(\.width).max() ?? 0) + chrome.width,
+                          height: (sizes.map(\.height).max() ?? 0) + chrome.height)
+        if size != contentView.frame.size { window.setContentSize(size) }
     }
 
     /// Updates checkboxes, diagnostics and the loopback button from the driver.
@@ -70,59 +98,73 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             check.isEnabled = known
         }
         let status = driver.status() ?? [:]
+        let serial = status["connected"] as? Bool == true ? status["serial"] as? String ?? "" : ""
+        if serial != nameSerial { loadName() }
         let value = { (key: String) in (status[key] as? Int).map(String.init) ?? "–" }
-        diagnostics.stringValue = """
-        Verbunden \(status["connected"] as? Bool == true ? "ja" : "nein") · Streaming \(status["streaming"] as? Bool == true ? "ja" : "nein") · MIDI \(status["midi"] as? Bool == true ? "aktiv" : "aus") · Firmware \(value("firmware"))
-        Resyncs IN/OUT \(value("resyncsIn"))/\(value("resyncsOut")) · Aussetzer IN/OUT \(value("inStarve"))/\(value("outStarve"))
-        Clock-Abweichung max \(value("clockErrMaxUs")) µs · MIDI-Sendefehler \(value("midiSendFails")) · MIDI verloren \(value("midiLost"))
-        """
+        let yes = { (key: String, on: String, off: String) in status[key] as? Bool == true ? on : off }
+        diagnostics.stringValue = [
+            String(format: L("Connected %@ · Streaming %@ · MIDI %@ · Firmware %@"),
+                   yes("connected", L("yes"), L("no")), yes("streaming", L("yes"), L("no")),
+                   yes("midi", L("active"), L("off")), value("firmware")),
+            String(format: L("Resyncs IN/OUT %@/%@ · Dropouts IN/OUT %@/%@"),
+                   value("resyncsIn"), value("resyncsOut"), value("inStarve"), value("outStarve")),
+            String(format: L("Clock deviation max %@ µs · MIDI send errors %@ · MIDI lost %@"),
+                   value("clockErrMaxUs"), value("midiSendFails"), value("midiLost")),
+        ].joined(separator: "\n")
+        // Switching restarts the app, which would kill a running loopback test.
+        language.isEnabled = !loopbackRunning
         loopbackButton.isEnabled = !loopbackRunning && status["connected"] as? Bool == true
             && status["streaming"] as? Bool != true
+        fitWindow()
     }
 
-    /// Creates the window with its sections: inputs, latency, diagnostics, login item.
+    /// Creates the window with flat tabs: "Device" (name, inputs), "Latency",
+    /// "Diagnostics" (status, event log, loopback) and "App" (language, login item).
     private func build() {
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        let device = column()
+        nameField.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        nameSave.target = self
+        nameSave.action = #selector(saveName)
+        device.addArrangedSubview(row(L("Name"), nameField))
+        device.addArrangedSubview(nameSave)
+        serialLabel.preferredMaxLayoutWidth = 520
+        device.addArrangedSubview(serialLabel)
 
-        stack.addArrangedSubview(heading("Eingänge"))
+        device.addArrangedSubview(heading(L("Inputs")))
         for (key, title) in Self.lifts {
             let check = NSButton(checkboxWithTitle: title, target: self, action: #selector(toggleControl(_:)))
             check.identifier = NSUserInterfaceItemIdentifier(key)
             checks[key] = check
-            stack.addArrangedSubview(check)
+            device.addArrangedSubview(check)
         }
 
-        stack.addArrangedSubview(heading("Latenz"))
+        let latency = column()
         profile.addItems(withTitles: ConfigFile.presets + [Self.custom])
         profile.target = self
         profile.action = #selector(selectProfile)
-        stack.addArrangedSubview(row("Profil", profile))
+        latency.addArrangedSubview(row(L("Profile"), profile))
         for key in ConfigFile.keys {
             let field = NSTextField(string: "")
-            field.placeholderString = "Treiber-Standard"
+            field.placeholderString = L("Driver default")
             field.delegate = self
             field.widthAnchor.constraint(equalToConstant: 120).isActive = true
             fields[key] = field
-            stack.addArrangedSubview(row(Self.labels[key] ?? key, field))
+            latency.addArrangedSubview(row(Self.labels[key] ?? key, field))
         }
-        let save = NSButton(title: "Speichern", target: self, action: #selector(saveLatency))
-        stack.addArrangedSubview(save)
-        stack.addArrangedSubview(note("Greift, sobald keine App das Gerät mehr nutzt. Samplerate und Puffergröße stellt die DAW ein."))
+        let save = NSButton(title: L("Save"), target: self, action: #selector(saveLatency))
+        latency.addArrangedSubview(save)
+        latency.addArrangedSubview(note(L("Applies once no app uses the device. Sample rate and buffer size are set in the DAW.")))
 
-        stack.addArrangedSubview(heading("Diagnose"))
-        stack.addArrangedSubview(diagnostics)
-        let log = NSButton(title: "Ereignis-Log öffnen", target: self, action: #selector(openLog))
+        let diagnosis = column()
+        diagnosis.addArrangedSubview(diagnostics)
+        let log = NSButton(title: L("Open event log"), target: self, action: #selector(openLog))
         loopbackButton.target = self
         loopbackButton.action = #selector(runLoopback)
         adoptButton.target = self
         adoptButton.action = #selector(adoptMeasurement)
         adoptButton.isEnabled = false
-        stack.addArrangedSubview(NSStackView(views: [log, loopbackButton, adoptButton]))
-        stack.addArrangedSubview(note("Loopback: Kabel von Ausgang 7/8 auf Eingang 7/8. Nur ohne laufende Audio-App, das Testsignal ist hörbar."))
+        diagnosis.addArrangedSubview(NSStackView(views: [log, loopbackButton, adoptButton]))
+        diagnosis.addArrangedSubview(note(L("Loopback: cable from output 7/8 to input 7/8. Only without a running audio app; the test signal is audible.")))
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.documentView = loopbackOutput
@@ -131,19 +173,53 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         loopbackOutput.autoresizingMask = [.width]
         scroll.heightAnchor.constraint(equalToConstant: 120).isActive = true
         scroll.widthAnchor.constraint(equalToConstant: 520).isActive = true
-        stack.addArrangedSubview(scroll)
+        diagnosis.addArrangedSubview(scroll)
 
+        let app = column()
+        language.addItems(withTitles: AppLanguage.allCases.map(\.title))
+        language.selectItem(at: AppLanguage.allCases.firstIndex(of: AppLanguage.current) ?? 0)
+        language.target = self
+        language.action = #selector(selectLanguage)
+        app.addArrangedSubview(row(L("Language"), language))
+        app.addArrangedSubview(note(L("The app restarts to switch the language. Audio and MIDI keep running.")))
         loginCheck.target = self
         loginCheck.action = #selector(toggleLogin)
         loginCheck.state = FileManager.default.fileExists(atPath: Self.agentPath) ? .on : .off
-        stack.addArrangedSubview(loginCheck)
+        app.addArrangedSubview(loginCheck)
 
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let tabPages = [(L("Device"), device), (L("Latency"), latency), (L("Diagnostics"), diagnosis), (L("App"), app)]
+        pages = tabPages.map(\.1)
+        for (label, column) in tabPages {
+            let container = NSView()
+            column.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(column)
+            NSLayoutConstraint.activate([column.topAnchor.constraint(equalTo: container.topAnchor),
+                                         column.leadingAnchor.constraint(equalTo: container.leadingAnchor)])
+            let item = NSTabViewItem(identifier: label)
+            item.label = label
+            item.view = container
+            tabs.addTabViewItem(item)
+        }
+        tabs.frame = NSRect(x: 0, y: 0, width: 600, height: 800)   // fitWindow() sizes it on show
+
+        let window = NSWindow(contentRect: tabs.frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "hn Audio 8 DJ"
-        window.contentView = stack
+        window.contentView = tabs
         window.isReleasedWhenClosed = false
         window.center()
         self.window = window
+    }
+
+    /// Creates a vertical, left-aligned page for one tab.
+    ///
+    /// - Returns: The empty stack.
+    private func column() -> NSStackView {
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        return stack
     }
 
     /// Creates a bold section heading.
@@ -188,6 +264,34 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         refresh()
     }
 
+    /// Fills the name field for the connected device from the config file.
+    ///
+    /// Without a connected device (or a driver that reports no serial number)
+    /// the field is disabled, since the name belongs to one device.
+    private func loadName() {
+        let status = driver.status() ?? [:]
+        nameSerial = status["connected"] as? Bool == true ? status["serial"] as? String ?? "" : ""
+        let connected = !nameSerial.isEmpty
+        nameField.stringValue = connected ? ConfigFile.name(for: nameSerial, in: ConfigFile.load().text) ?? "" : ""
+        nameField.placeholderString = status["name"] as? String ?? "hn Audio 8 DJ"
+        nameField.isEnabled = connected
+        nameSave.isEnabled = connected
+        serialLabel.stringValue = connected
+            ? String(format: L("Serial number %@ · empty = default name. Applies once no app uses the device; some DAWs show it only after a restart."), nameSerial)
+            : L("No device connected.")
+        serialLabel.textColor = .secondaryLabelColor
+    }
+
+    /// Writes the name field as the connected device's own name.
+    @objc private func saveName() {
+        guard !nameSerial.isEmpty else { return }
+        do {
+            try ConfigFile.saveName(nameField.stringValue, for: nameSerial)
+        } catch {
+            alert(String(format: L("%@ could not be written: %@"), ConfigFile.path, error.localizedDescription))
+        }
+    }
+
     /// Fills the latency fields and the profile menu from the config file.
     private func loadLatency() {
         let config = ConfigFile.load().config
@@ -224,7 +328,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         var values: [String: Int] = [:]
         for (key, field) in fields where !field.stringValue.isEmpty {
             guard let value = Int(field.stringValue), value >= 0 else {
-                alert("Ungültiger Wert für \(Self.labels[key] ?? key): \(field.stringValue)")
+                alert(String(format: L("Invalid value for %@: %@"), Self.labels[key] ?? key, field.stringValue))
                 return
             }
             values[key] = value
@@ -234,7 +338,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         do {
             try ConfigFile.save(LatencyConfig(preset: preset, values: values))
         } catch {
-            alert("\(ConfigFile.path) konnte nicht geschrieben werden: \(error.localizedDescription)")
+            alert(String(format: L("%@ could not be written: %@"), ConfigFile.path, error.localizedDescription))
         }
     }
 
@@ -252,7 +356,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         loopbackRunning = true
         measured = nil
         adoptButton.isEnabled = false
-        loopbackOutput.string = "Läuft …\n"
+        loopbackOutput.string = L("Running …") + "\n"
         refresh()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/local/bin/a8dj-loopback")
@@ -275,7 +379,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             try process.run()
         } catch {
             loopbackRunning = false
-            loopbackOutput.string = "a8dj-loopback nicht gefunden: \(error.localizedDescription)"
+            loopbackOutput.string = String(format: L("a8dj-loopback not found: %@"), error.localizedDescription)
             refresh()
         }
     }
@@ -285,6 +389,26 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         guard let measured else { return }
         fields["hw_latency_in_us"]?.stringValue = String(measured.inUs)
         fields["hw_latency_out_us"]?.stringValue = String(measured.outUs)
+    }
+
+    /// Stores the chosen language and restarts the app in it.
+    ///
+    /// A new instance is opened first (`open -n`), then this one quits. Audio and
+    /// MIDI run in the driver and the MIDI agent, so they are not interrupted.
+    @objc private func selectLanguage() {
+        let chosen = AppLanguage.allCases[max(0, language.indexOfSelectedItem)]
+        guard chosen != AppLanguage.current else { return }
+        chosen.store()
+        let open = Process()
+        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        open.arguments = ["-n", Bundle.main.bundlePath]
+        do {
+            try open.run()
+            open.waitUntilExit()
+            NSApp.terminate(nil)
+        } catch {
+            alert(String(format: L("Could not restart the app: %@"), error.localizedDescription))
+        }
     }
 
     /// Writes or removes the login LaunchAgent at ``agentPath``.
@@ -306,7 +430,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
                 try data.write(to: URL(fileURLWithPath: Self.agentPath))
             } catch {
                 loginCheck.state = .off
-                alert("Login-Start konnte nicht eingerichtet werden: \(error.localizedDescription)")
+                alert(String(format: L("Could not set up start at login: %@"), error.localizedDescription))
             }
         } else {
             try? FileManager.default.removeItem(atPath: Self.agentPath)

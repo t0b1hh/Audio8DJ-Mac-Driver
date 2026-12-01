@@ -1,6 +1,6 @@
 # hn Audio 8 DJ
 
-[Deutsch](README.de.md) · [Japanese (upstream original)](README.ja.md) · [Hardware test](docs/hardware-test.md)
+[Deutsch](README.de.md) · [日本語](README.ja.md) · [App](docs/app.md) · [Command line](docs/cli.md) · [Hardware test](docs/hardware-test.md)
 
 Unofficial audio and MIDI driver for the Native Instruments **Audio 8 DJ** on macOS 11 Big Sur through current macOS, Intel and Apple Silicon. Built for DJing with Traktor (timecode vinyl / DVS) and producing (Traktor, Bitwig, Ableton …). Not an official Native Instruments product.
 
@@ -22,11 +22,12 @@ Fork of [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Ma
 | Input mode (timecode vinyl / CD-line / phono) | front panel only | also in software (app, `a8dj-ctl`), restored on reconnect |
 | Ground lifts, front-panel switch lock | – | adjustable |
 | Front-panel switch | firmware counts contact bounce as extra presses | debounced in the driver (400 ms) |
-| User interface | – | menu bar app: status, input mode, settings, loopback measurement |
+| Menu bar app | – | status and input mode in the menu; settings for device name, ground lifts, lock, latency, diagnostics with loopback measurement; English, German, Japanese ([details](docs/app.md)) |
+| Command line | `set-latency.sh`, `a8dj-watch.sh`, `a8dj-loopback` (in the source / ZIP) | also `a8dj-ctl` (status, input controls, MIDI loop test, device name); `a8dj-ctl` and `a8dj-loopback` installed in `/usr/local/bin` ([details](docs/cli.md)) |
 | Default latency profile | `safe` (2 ms × 4, 15.5 ms round trip*) | `low` (1 ms × 4, 9.6 ms round trip*) |
-| Diagnostics | status file, event log | also `a8dj-ctl status/get/set/watch/midiloop/usb`, warning about other programs holding the device (Chrome, UA Connect), `make hwtest` |
+| Diagnostics | status file, event log | also `a8dj-ctl status`, warning about other programs holding the device (Chrome, UA Connect), `make hwtest` |
 | Installer | – | backs up and removes other Audio 8 DJ drivers (sawada256, OpenA8DJ) |
-| Device name | `Audio 8 DJ` | `hn Audio 8 DJ` (re-assign setups and MIDI mappings once) |
+| Device name | `Audio 8 DJ` | `hn Audio 8 DJ` (re-assign setups and MIDI mappings once); renamable per device by serial number (app, `a8dj-ctl name`, config file), MIDI ports follow |
 | Tool and installer language | Japanese / English | English |
 
 \* Measured on an M3 Pro, macOS 15, 48 kHz, buffer 64, output A to input C. The audio engine and firmware upload come from sawada256; both drivers showed the same dropouts while Chrome was running.
@@ -45,11 +46,45 @@ Uninstall: `sudo bash '/Library/Application Support/hnAudio8DJ/manage.sh' uninst
 
 ## Use
 
-- **Menu bar:** gray = not connected, green = connected, yellow = dropouts/resyncs in the last 10 s. Choose the input mode from the menu.
-- **Settings:** ground lifts, lock, latency. Latency values apply once no app uses the device; sample rate and buffer size are set in the DAW.
-- **Terminal:** `a8dj-ctl status | get | set mode=phono | watch | midiloop`.
-- **Dropouts:** quit Google Chrome and UA Connect; they hold the device and delay its audio. The menu bar app warns when this happens ([details](docs/troubleshooting.md#other-programs-holding-the-device)).
-- **Latency profiles:** `bash scripts/set-latency.sh low|fast|mid|safe|show` (`/Users/Shared/audio8dj.conf`).
+Quit Google Chrome and UA Connect while working with the interface: they hold the device and delay its audio. The menu bar app warns when this happens ([details](docs/troubleshooting.md#other-programs-holding-the-device)).
+
+### App
+
+<img src="docs/assets/app-menu-item.png" width="360" alt="Menu bar menu"> <img src="docs/assets/app-device.png" width="420" alt="Settings window, Device tab">
+
+- **Menu bar**
+  - **Status:**
+    - <img src="docs/assets/dot-gray.svg" width="12" height="12" alt="gray"> not connected
+    - <img src="docs/assets/dot-green.svg" width="12" height="12" alt="green"> connected
+    - <img src="docs/assets/dot-yellow.svg" width="12" height="12" alt="yellow"> dropouts or resyncs in the last 10 s, or another program holds the device
+  - **Input mode:** choose it from the menu.
+- **Settings:** device name, ground lifts, lock, latency, diagnostics with loopback measurement. Latency values and the name apply once no app uses the device; sample rate and buffer size are set in the DAW.
+- **Language:** English, German or Japanese (Settings → App → Language; default follows macOS, English otherwise). Switching restarts the app; audio and MIDI keep running.
+
+All screens: [docs/app.md](docs/app.md).
+
+### Command line
+
+| Command | What it does |
+|---|---|
+| `a8dj-ctl status` | Driver status and counters, other programs holding the device |
+| `a8dj-ctl get` / `set mode=phono` | Read / change input mode, ground lifts, lock |
+| `a8dj-ctl watch` | Follow control changes live (front-panel switch) |
+| `a8dj-ctl midiloop` | MIDI loopback test (cable MIDI OUT to IN) |
+| `a8dj-ctl name ["NAME"]` | Show or set the device name (per serial number; `--default` for all) |
+| `a8dj-loopback --out 1 --in 5` | Measure latency and dropouts through a cable |
+| `bash scripts/set-latency.sh low\|fast\|mid\|safe\|show` | Latency profile (`/Users/Shared/audio8dj.conf`) |
+
+```sh
+a8dj-ctl set mode=phono lock=1   # phono on both decks, lock the front-panel switch
+a8dj-ctl name "A8 Live"          # name this device; MIDI ports become "A8 Live MIDI In/Out"
+```
+
+All commands and options: [docs/cli.md](docs/cli.md).
+
+### DAWs
+
+Setup with screenshots: [Logic Pro](docs/logic-pro.md). Tested hardware and software: [compatibility](docs/compatibility.md).
 
 ## Build from source
 
@@ -74,3 +109,5 @@ make build && make install
 ## Origin and license
 
 Original code and documentation (sawada256's and this fork's additions) are [MIT](LICENSE). The embedded firmware is not MIT, see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md). The control byte layout comes as protocol knowledge from Linux `snd-usb-caiaq` and OpenA8DJ; no code was taken from either.
+
+Thanks to [sawada256](https://github.com/sawada256/Audio8DJ-Mac-Driver) for the driver this fork builds on, and to [OpenA8DJ](https://github.com/fersantxez/OpenA8DJ) for documenting the Audio 8 DJ's controls.

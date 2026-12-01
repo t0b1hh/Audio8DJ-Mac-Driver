@@ -784,6 +784,40 @@ static void ScanForeignClients(io_service_t device)
     SetForeignClients(list);
 }
 
+// USB serial number of the last ready device; kept after a disconnect so the
+// device keeps its configured name (see device_name_inc.h).
+static pthread_mutex_t gSerialMutex = PTHREAD_MUTEX_INITIALIZER;
+static char gSerial[32];
+
+/**
+ * Stores the serial number under gSerialMutex, without trailing spaces (the
+ * device pads it: "SN-KT9FS65MTQ   ").
+ *
+ * @param raw Serial number as the device reports it.
+ */
+static void SetSerial(const char *raw)
+{
+    pthread_mutex_lock(&gSerialMutex);
+    snprintf(gSerial, sizeof(gSerial), "%s", raw);
+    for (size_t n = strlen(gSerial); n && gSerial[n - 1] == ' '; n--) gSerial[n - 1] = 0;
+    pthread_mutex_unlock(&gSerialMutex);
+}
+
+/**
+ * Reads the "USB Serial Number" property of the device.
+ *
+ * @param device Registry entry of the Audio 8 DJ.
+ */
+static void ReadSerial(io_service_t device)
+{
+    char serial[sizeof(gSerial)] = "";
+    CFTypeRef v = IORegistryEntryCreateCFProperty(device, CFSTR(kUSBSerialNumberString), NULL, 0);
+    if (v && CFGetTypeID(v) == CFStringGetTypeID())
+        CFStringGetCString(v, serial, sizeof(serial), kCFStringEncodingUTF8);
+    if (v) CFRelease(v);
+    if (serial[0]) SetSerial(serial);
+}
+
 /**
  * Looks up the firmware-ready Audio 8 DJ in the IORegistry.
  *
@@ -814,6 +848,7 @@ static uint64_t ReadyDeviceID(int *needsFirmware)
         if (release == BCD_UPLOADED) {
             IORegistryEntryGetRegistryEntryID(svc, &identity);
             ScanForeignClients(svc);
+            ReadSerial(svc);
         }
         else if (release == 0x000e)
             *needsFirmware = 1;
@@ -2708,6 +2743,8 @@ static void ApplyKey(const char *line)
  *   hw_latency_out_us=N    same, output side; set from a loopback measurement
  *   link_alt=0|1           alt setting for the idle link (default: 0, falling
  *                          back to 1 if the device stays silent on alt 0)
+ *   name=TEXT              device name, name.<serial>=TEXT for one device
+ *                          (read by A8DJ_UsbDeviceName, see device_name_inc.h)
  *
  * Read at Initialize, and again whenever the file changes while no stream is
  * running (A8DJ_UsbReloadConfig), so the latency reported to CoreAudio always
@@ -2748,6 +2785,30 @@ static void LoadConfig(void)
     while (gNbuf * gUframes < 24 && gNbuf < NBUF_OUT_MAX) gNbuf++;
     gNbufIn = gInNbufKey > 0 ? gInNbufKey : gNbuf;
     while (gNbufIn * gUframes < 24 && gNbufIn < NBUF_MAX) gNbufIn++;
+}
+
+void A8DJ_UsbDeviceName(char *out, size_t size)
+{
+    static ConfigStamp stamp = { -2, 0, 0, 0, {0, 0} };
+    static char serial[sizeof(gSerial)] = "\x01";   // never a real serial: first call reads
+    static char name[A8DJ_NAME_MAX] = A8DJ_DEFAULT_NAME;
+    char current[sizeof(gSerial)];
+    pthread_mutex_lock(&gSerialMutex);
+    snprintf(current, sizeof(current), "%s", gSerial);
+    pthread_mutex_unlock(&gSerialMutex);
+    ConfigStamp now = CurrentConfigStamp();
+    if (!SameStamp(now, stamp) || strcmp(current, serial) != 0) {
+        stamp = now;
+        snprintf(serial, sizeof(serial), "%s", current);
+        char text[4096] = "";
+        FILE *f = now.which >= 0 ? fopen(kConfigPaths[now.which], "r") : NULL;
+        if (f) {
+            text[fread(text, 1, sizeof(text) - 1, f)] = 0;
+            fclose(f);
+        }
+        A8DJ_ResolveName(text, serial, name, sizeof(name));
+    }
+    snprintf(out, size, "%s", name);
 }
 
 /**
