@@ -15,25 +15,27 @@ Native Instruments **Audio 8 DJ** 用の非公式オーディオ・MIDIドライ
 - **デバイス名の変更:** シリアル番号ごとに名前を付けられます。MIDIポート名も追従します。
 - **Universalバイナリ**（arm64 + x86_64）、macOS 11以降。
 
-## オリジナル版との違い
+## 他のAudio 8 DJドライバーとの比較
 
-| | [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Mac-Driver) | hn Audio 8 DJ（このフォーク） |
-|---|---|---|
-| macOS | 12 Monterey以降 | 11 Big Sur以降 |
-| アーキテクチャ | Universal（arm64 + x86_64）、Apple Silicon優先 | Universal（arm64 + x86_64）、IntelとApple Silicon |
-| MIDI | アプリがオーディオをストリーミング中のみ | 接続直後から、オーディオと独立 |
-| 入力モード（TC Vinyl / CD-Line / Phono） | 本体スイッチのみ | ソフトウェアからも（アプリ、`a8dj-ctl`）、再接続時に復元 |
-| グラウンドリフト、本体スイッチのロック | – | 設定可能 |
-| 本体スイッチ | ファームウェアが接点のチャタリングを複数回の押下として数える | ドライバーでチャタリング除去（400 ms） |
-| メニューバーアプリ | – | メニューで状態と入力モード、設定でデバイス名・グラウンドリフト・ロック・レイテンシー・ループバック測定付きの診断。日本語・英語・ドイツ語（[詳細](docs/app.ja.md)） |
-| コマンドライン | `set-latency.sh`、`a8dj-watch.sh`、`a8dj-loopback`（ソース / ZIP内） | 加えて `a8dj-ctl`（状態、入力設定、MIDIループテスト、デバイス名）。`a8dj-ctl` と `a8dj-loopback` は `/usr/local/bin` にインストール（[詳細・英語](docs/cli.md)） |
-| 既定のレイテンシープロファイル | `safe`（2 ms × 4、往復15.5 ms*） | `low`（1 ms × 4、往復9.6 ms*） |
-| 診断 | ステータスファイル、イベントログ | 加えて `a8dj-ctl status`、デバイスを保持する他のプログラム（Chrome、UA Connect）の警告、`make hwtest` |
-| インストーラー | – | 他のAudio 8 DJドライバー（sawada256、OpenA8DJ）をバックアップして削除 |
-| デバイス名 | `Audio 8 DJ` | `hn Audio 8 DJ`（既存の設定とMIDIマッピングは一度割り当て直し）。シリアル番号ごとに変更可能 |
-| ツールとインストーラーの言語 | 日本語 / 英語 | 英語（メニューバーアプリは日本語・英語・ドイツ語） |
+| | [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Mac-Driver) | [OpenA8DJ](https://github.com/fersantxez/OpenA8DJ) | hn Audio 8 DJ（このフォーク） |
+|---|---|---|---|
+| macOS | 12 Monterey以降 | 26 Tahoe以降 | 11 Big Sur以降 |
+| アーキテクチャ | Universal（arm64 + x86_64）、Apple Silicon優先 | Apple Siliconのみ | Universal（arm64 + x86_64）、IntelとApple Silicon |
+| MIDI | アプリがオーディオをストリーミング中のみ | 別プロセスのブリッジ（`opena8dj-midid`）。オーディオなしでの動作は未検証 | 接続直後から、オーディオと独立 |
+| 入力モード（TC Vinyl / CD-Line / Phono） | 本体スイッチのみ | ソフトウェアのプロファイルで（Control Center、`opena8dj-control`） | ソフトウェアからも（アプリ、`a8dj-ctl`）、再接続時に復元 |
+| グラウンドリフト、本体スイッチのロック | – | プロファイルで設定 | 設定可能 |
+| 本体スイッチ | ファームウェアが接点のチャタリングを複数回の押下として数える | –（ソースコードにチャタリング除去なし） | ドライバーでチャタリング除去（400 ms） |
+| メニューバーアプリ | – | –（Control Centerアプリ: プロファイル、サポート情報の書き出し） | メニューで状態と入力モード、設定でデバイス名・グラウンドリフト・ロック・レイテンシー・ループバック測定付きの診断。日本語・英語・ドイツ語（[詳細](docs/app.ja.md)） |
+| コマンドライン | `set-latency.sh`、`a8dj-watch.sh`、`a8dj-loopback`（ソース / ZIP内） | `/usr/local/bin` に `opena8dj-*` ツール（制御、診断、アンインストール） | 加えて `a8dj-ctl`（状態、入力設定、MIDIループテスト、デバイス名）。`a8dj-ctl` と `a8dj-loopback` は `/usr/local/bin` にインストール（[詳細・英語](docs/cli.md)） |
+| 既定のレイテンシープロファイル | `safe`（2 ms × 4、往復15.5 ms*） | 未測定 | `low`（1 ms × 4、往復9.6 ms*） |
+| 診断 | ステータスファイル、イベントログ | Control Centerのサポート情報書き出し、コマンドラインの診断 | 加えて `a8dj-ctl status`、デバイスを保持する他のプログラム（Chrome、UA Connect）の警告、`make hwtest` |
+| インストーラー | – | Developer ID署名・公証済み。`opena8dj-uninstall` | 他のAudio 8 DJドライバー（sawada256、OpenA8DJ）をバックアップして削除 |
+| デバイス名 | `Audio 8 DJ` | `Open Audio 8 DJ` | `hn Audio 8 DJ`（既存の設定とMIDIマッピングは一度割り当て直し）。シリアル番号ごとに変更可能 |
+| ツールとインストーラーの言語 | 日本語 / 英語 | 英語 | 英語（メニューバーアプリは日本語・英語・ドイツ語） |
 
 \* M3 Pro、macOS 15、48 kHz、バッファ64、出力Aから入力Cで測定。オーディオエンジンとファームウェア転送はsawada256由来です。Chrome起動中は両ドライバーで同じ音切れが発生しました。
+
+OpenA8DJの列はv0.5.1時点のドキュメントとソースコードに基づきます（2026年10月）。OpenA8DJは独立した実装で、ここでは測定していません。
 
 ## インストール
 

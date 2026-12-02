@@ -12,25 +12,27 @@ Fork von [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-M
 - **Menüleisten-App** „hn Audio 8 DJ“: Status und Eingangswahl im Menü. Im Einstellungsfenster stehen alle Einzelwerte: Ground Lift, Sperre, jeder Latenz-Parameter, Diagnose, Loopback-Messung.
 - **Universal Binary** (arm64 + x86_64), ab macOS 11.
 
-## Unterschiede zum Original von sawada256
+## Vergleich mit anderen Audio-8-DJ-Treibern
 
-| | [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Mac-Driver) | hn Audio 8 DJ (dieser Fork) |
-|---|---|---|
-| macOS | ab 12 Monterey | ab 11 Big Sur |
-| Architektur | Universal (arm64 + x86_64), Schwerpunkt Apple Silicon | Universal (arm64 + x86_64), Intel und Apple Silicon |
-| MIDI | nur solange eine App Audio streamt | sobald das Gerät angesteckt ist, unabhängig von Audio |
-| Eingangswahl (Timecode Vinyl / CD-Line / Phono) | nur am Gerät | auch per Software (App, `a8dj-ctl`), Zustand wird beim Anstecken wiederhergestellt |
-| Ground Lift, Sperre des Geräteschalters | – | einstellbar |
-| Geräteschalter | Firmware zählt Prellen als mehrere Drücke | Entprellung im Treiber (400 ms) |
-| Menüleisten-App | – | Status und Eingangswahl im Menü; Einstellungen für Gerätename, Ground Lift, Sperre, Latenz, Diagnose mit Loopback-Messung; Englisch, Deutsch, Japanisch ([Details](docs/app.de.md)) |
-| Kommandozeile | `set-latency.sh`, `a8dj-watch.sh`, `a8dj-loopback` (im Quellcode / ZIP) | zusätzlich `a8dj-ctl` (Status, Eingänge, MIDI-Loop-Test, Gerätename); `a8dj-ctl` und `a8dj-loopback` in `/usr/local/bin` installiert ([Details](docs/cli.md)) |
-| Standard-Latenzprofil | `safe` (2 ms × 4, 15,5 ms Roundtrip*) | `low` (1 ms × 4, 9,6 ms Roundtrip*) |
-| Diagnose | Statusdatei, Event-Log | zusätzlich `a8dj-ctl status`, Warnung bei fremden USB-Zugriffen (Chrome, UA Connect), `make hwtest` |
-| Installer | – | sichert und entfernt andere Audio-8-DJ-Treiber (sawada256, OpenA8DJ) |
-| Gerätename | `Audio 8 DJ` | `hn Audio 8 DJ` (Setups und MIDI-Mappings einmal umstellen); pro Gerät über die Seriennummer umbenennbar (App, `a8dj-ctl name`, Config-Datei), MIDI-Ports ziehen mit |
-| Sprache von Tools und Installer | Japanisch / Englisch | Englisch |
+| | [sawada256/Audio8DJ-Mac-Driver](https://github.com/sawada256/Audio8DJ-Mac-Driver) | [OpenA8DJ](https://github.com/fersantxez/OpenA8DJ) | hn Audio 8 DJ (dieser Fork) |
+|---|---|---|---|
+| macOS | ab 12 Monterey | ab 26 Tahoe | ab 11 Big Sur |
+| Architektur | Universal (arm64 + x86_64), Schwerpunkt Apple Silicon | nur Apple Silicon | Universal (arm64 + x86_64), Intel und Apple Silicon |
+| MIDI | nur solange eine App Audio streamt | eigener Bridge-Prozess (`opena8dj-midid`); ohne Audio hier nicht getestet | sobald das Gerät angesteckt ist, unabhängig von Audio |
+| Eingangswahl (Timecode Vinyl / CD-Line / Phono) | nur am Gerät | per Software über Profile (Control Center, `opena8dj-control`) | auch per Software (App, `a8dj-ctl`), Zustand wird beim Anstecken wiederhergestellt |
+| Ground Lift, Sperre des Geräteschalters | – | über das Profil gesetzt | einstellbar |
+| Geräteschalter | Firmware zählt Prellen als mehrere Drücke | – (keine Entprellung im Quellcode gefunden) | Entprellung im Treiber (400 ms) |
+| Menüleisten-App | – | – (Control-Center-App: Profile, Support-Export) | Status und Eingangswahl im Menü; Einstellungen für Gerätename, Ground Lift, Sperre, Latenz, Diagnose mit Loopback-Messung; Englisch, Deutsch, Japanisch ([Details](docs/app.de.md)) |
+| Kommandozeile | `set-latency.sh`, `a8dj-watch.sh`, `a8dj-loopback` (im Quellcode / ZIP) | `opena8dj-*`-Tools in `/usr/local/bin` (Steuerung, Diagnose, Deinstallation) | zusätzlich `a8dj-ctl` (Status, Eingänge, MIDI-Loop-Test, Gerätename); `a8dj-ctl` und `a8dj-loopback` in `/usr/local/bin` installiert ([Details](docs/cli.md)) |
+| Standard-Latenzprofil | `safe` (2 ms × 4, 15,5 ms Roundtrip*) | nicht gemessen | `low` (1 ms × 4, 9,6 ms Roundtrip*) |
+| Diagnose | Statusdatei, Event-Log | Support-Export im Control Center, Kommandozeilen-Tests | zusätzlich `a8dj-ctl status`, Warnung bei fremden USB-Zugriffen (Chrome, UA Connect), `make hwtest` |
+| Installer | – | mit Developer ID signiert und notarisiert; `opena8dj-uninstall` | sichert und entfernt andere Audio-8-DJ-Treiber (sawada256, OpenA8DJ) |
+| Gerätename | `Audio 8 DJ` | `Open Audio 8 DJ` | `hn Audio 8 DJ` (Setups und MIDI-Mappings einmal umstellen); pro Gerät über die Seriennummer umbenennbar (App, `a8dj-ctl name`, Config-Datei), MIDI-Ports ziehen mit |
+| Sprache von Tools und Installer | Japanisch / Englisch | Englisch | Englisch |
 
 \* Gemessen auf einem M3 Pro mit macOS 15, 48 kHz, Puffer 64, Ausgang A → Eingang C. Audio-Engine und Firmware-Upload stammen von sawada256; beide Treiber zeigten bei laufendem Chrome dieselben Aussetzer.
+
+Spalte OpenA8DJ: Stand v0.5.1, aus Doku und Quellcode (Oktober 2026). OpenA8DJ ist eine eigene Implementierung und wurde hier nicht gemessen.
 
 ## Funktionen
 
