@@ -64,6 +64,7 @@ for destination in \
     '/usr/local/bin/a8dj-midid' \
     '/usr/local/bin/a8dj-ctl' \
     '/usr/local/bin/a8dj-loopback' \
+    '/usr/local/bin/a8dj-benchmark' \
     '/Applications/hn Audio 8 DJ.app'; do
     mkdir -p "$(dirname "$destination")"
     # Replace the complete bundle so obsolete files cannot survive an update.

@@ -8,7 +8,7 @@ SUPPORT='/Library/Application Support/hnAudio8DJ'
 DRIVER='/Library/Audio/Plug-Ins/HAL/hnAudio8DJ.driver'
 AGENT='/Library/LaunchAgents/de.hn-worx.a8dj.midid.plist'
 BINARY='/usr/local/bin/a8dj-midid'
-TOOLS=('/usr/local/bin/a8dj-ctl' '/usr/local/bin/a8dj-loopback')
+TOOLS=('/usr/local/bin/a8dj-ctl' '/usr/local/bin/a8dj-loopback' '/usr/local/bin/a8dj-benchmark')
 APP='/Applications/hn Audio 8 DJ.app'
 LABEL='de.hn-worx.a8dj.midid'
 

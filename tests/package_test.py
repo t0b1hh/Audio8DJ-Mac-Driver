@@ -69,6 +69,7 @@ with tempfile.TemporaryDirectory(prefix='a8dj-package-test-') as tmp:
         'usr/local/bin/a8dj-midid',
         'usr/local/bin/a8dj-ctl',
         'usr/local/bin/a8dj-loopback',
+        'usr/local/bin/a8dj-benchmark',
         'Applications/hn Audio 8 DJ.app/Contents/Info.plist',
         'Applications/hn Audio 8 DJ.app/Contents/MacOS/hnAudio8DJ',
         'Applications/hn Audio 8 DJ.app/Contents/Resources/en.lproj/Localizable.strings',
@@ -85,6 +86,10 @@ with tempfile.TemporaryDirectory(prefix='a8dj-package-test-') as tmp:
         run('lipo', payload / binary, '-verify_arch', 'arm64', 'x86_64')
         run('codesign', '--verify', '--strict', payload / binary)
         assert (payload / binary).stat().st_mode & 0o111, f'{binary} not executable'
+
+    benchmark = payload / 'usr/local/bin/a8dj-benchmark'
+    assert benchmark.stat().st_mode & 0o111, 'a8dj-benchmark not executable'
+    assert benchmark.read_text().startswith('#!/bin/bash\n')
 
     config = plistlib.loads((payload / 'Library/LaunchAgents/de.hn-worx.a8dj.midid.plist').read_bytes())
     assert config['ProgramArguments'] == ['/usr/local/bin/a8dj-midid']

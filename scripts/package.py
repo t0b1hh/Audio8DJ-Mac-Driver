@@ -61,6 +61,7 @@ def main():
     copy(midi, PAYLOAD / 'usr/local/bin/a8dj-midid')
     for tool in tools:
         copy(tool, PAYLOAD / 'usr/local/bin' / tool.name)
+    copy(ROOT / 'tools/a8dj-benchmark.sh', PAYLOAD / 'usr/local/bin/a8dj-benchmark')
     copy(app, PAYLOAD / 'Applications' / app.name)
     copy(ROOT / 'packaging/de.hn-worx.a8dj.midid.plist',
          PAYLOAD / 'Library/LaunchAgents/de.hn-worx.a8dj.midid.plist')
