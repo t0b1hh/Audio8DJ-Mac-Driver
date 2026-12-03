@@ -299,12 +299,13 @@ fi
 [ "${R_CLEAN[4]}" = 1 ] || run_candidate 5 "$MINUTES" search
 
 # The next candidate after $1 failed its confirmation, in NEXT ("" if none).
-# After an intermediate step, the slower intermediate steps not measured yet
-# come first (searched now), so a clean one is not skipped in favour of mid.
+# After low or an intermediate step, the slower intermediate steps not measured
+# yet come first (searched now), so a clean one is not skipped in favour of mid:
+# a 3 min run of low can be clean by luck when it drops out every few minutes.
 next_candidate() {
     local i
     NEXT=""
-    if [[ " ${INTERMEDIATES[*]} " == *" $1 "* ]]; then
+    if [ "$1" = 1 ] || [[ " ${INTERMEDIATES[*]} " == *" $1 "* ]]; then
         for i in "${INTERMEDIATES[@]}"; do
             [ "$i" -gt "$1" ] && [ -z "${R_CLEAN[$i]:-}" ] || continue
             run_candidate "$i" "$MINUTES" search

@@ -101,6 +101,11 @@ grep -qx 'Recommended: none confirmed, see troubleshooting' <<<"$out"
 ! grep -q '^recommend:' <<<"$out"
 cmp -s "$A8DJ_CONF" "$dir/before"
 
+# low looked clean in the search but fails its confirmation: the intermediate steps come before mid.
+out=$(DIRTY='|fast|' CONFIRM_DIRTY='|low|' run)
+[ "$(steps "$out")" = $'fast: 0.01 min\nlow: 0.01 min\nmid: 0.01 min\nlow: 0.02 min\nlow + in_nbuf=6: 0.01 min\nlow + in_nbuf=6: 0.02 min' ]
+grep -qx 'recommend: low in_nbuf=6' <<<"$out"
+
 # An intermediate step fails its confirmation: the slower one is searched and confirmed before mid.
 out=$(DIRTY='|fast|low|' CONFIRM_DIRTY='|low in_nbuf=6|' run)
 [ "$(steps "$out")" = $'fast: 0.01 min\nlow: 0.01 min\nmid: 0.01 min\nlow + in_nbuf=6: 0.01 min\nlow + in_nbuf=6: 0.02 min\n1 ms × 5: 0.01 min\n1 ms × 5: 0.02 min' ]

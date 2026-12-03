@@ -82,7 +82,7 @@ Muster: `tools/a8dj-selftest.sh` (Funktion `status`, Parsen der Ausgabe von `a8d
 5. **Bestätigung:** Der Kandidat ist der schnellste saubere, der das Ziel erreicht. Erreicht keiner das Ziel, ist es der schnellste saubere überhaupt. Er läuft noch einmal 10 min.
    - Ist er sauber, wird er empfohlen.
    - Sonst kommt der nächstlangsamere saubere Kandidat dran, ebenfalls mit 10 min.
-   - Fällt eine Zwischenstufe durch, werden zuerst die noch nicht gemessenen langsameren Zwischenstufen gesucht (Suchdauer); die erste saubere ist der nächste Kandidat, erst danach `mid`. Ziel: die sauberste Einstellung mit der geringsten Latenz (abgestimmt 2026-12-03).
+   - Fällt `low` oder eine Zwischenstufe durch, werden zuerst die noch nicht gemessenen langsameren Zwischenstufen gesucht (Suchdauer); die erste saubere ist der nächste Kandidat, erst danach `mid`. Ziel: die sauberste Einstellung mit der geringsten Latenz (abgestimmt 2026-12-03).
    - Höchstens zwei Bestätigungsläufe. Danach lautet die Empfehlung „none confirmed, see troubleshooting“.
 6. **Empfehlung:**
    - Preset: `Recommended: mid (12.3 ms at buffer 32)` plus der Befehl `a8dj-ctl latency mid`.
@@ -130,7 +130,7 @@ Recommended: custom, low + in_nbuf=6 (8.3 ms at buffer 32)
 - Parsen der Werte und der Umrechnung auf Puffer 32,
 - Zwischenstufen nur, wenn kein Preset das Ziel sauber erreicht; Stopp bei der ersten sauberen,
 - `safe` nur, wenn `mid` nicht sauber ist,
-- Bestätigung: der Fallback (erst restliche Zwischenstufen, dann der nächstlangsamere Kandidat) und die Grenze von zwei Läufen,
+- Bestätigung: der Fallback nach `low` oder einer Zwischenstufe (erst restliche Zwischenstufen, dann der nächstlangsamere Kandidat) und die Grenze von zwei Läufen,
 - die Modi: Laufdauern, Matrix-Kandidaten bei `medium`/`full`, Hinweis bei `quick`,
 - die Empfehlungszeilen (Preset und eigene Werte, Zeile `recommend:`),
 - die Config-Datei ist nach dem Ende und nach SIGTERM byte-gleich wie vorher (auch der Fall „es gab keine Datei“),
