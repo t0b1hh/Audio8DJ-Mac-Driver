@@ -881,6 +881,10 @@ static void TestConfigComments(void)
     assert(gNbuf == 4);
     ApplyPreset("  preset = low\n");
     assert(gUframes == 8 && gNbuf == 4 && gInMarginUs == -1);
+    ApplyKey("nbuf=5\n");                            // 1 ms x 5, between low and mid
+    assert(gNbuf == 5);
+    ApplyKey("nbuf=6\n");
+    assert(gNbuf == 5);
     LoadConfig();
 }
 

@@ -603,7 +603,7 @@ static int Latency(int argc, char **argv)
     }
     for (int i = 1; i < argc; i++) {
         if (!A8DJ_LatencyOverrideValid(argv[i])) {
-            fprintf(stderr, "invalid override %s: uframes=8|16|24|32, nbuf=2..4, in_nbuf=2..8, "
+            fprintf(stderr, "invalid override %s: uframes=8|16|24|32, nbuf=2..5, in_nbuf=2..8, "
                             "in_margin_us=0..100000, out_margin_us=0..100000\n", argv[i]);
             return 2;
         }

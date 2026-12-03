@@ -103,7 +103,7 @@
 // Queue depth is configurable through LoadConfig; see docs/development.md.
 #define XFER_UFRAMES_MAX 32  ///< Largest uframes value; sizes the DMA buffers
 #define NBUF_MAX          8            // buffers allocated per direction
-#define NBUF_OUT_MAX      4            // OUT depth is the output lead; keep it short
+#define NBUF_OUT_MAX      5            // OUT depth is the output lead; keep it short (5: 1 ms x 5 between low and mid)
 
 static int gUframes = 16;              // microframes per transfer
 static int gNbuf    = 4;               // OUT transfers in flight
@@ -2734,7 +2734,7 @@ static void ApplyKey(const char *line)
  *   preset=safe | mid | low | fast   (default without a file: low)
  *   (edits are picked up between sessions; see A8DJ_UsbReloadConfig)
  *   uframes=8|16|24|32     microframes per transfer
- *   nbuf=2|3|4             transfers in flight (raised until >= 3 ms queued)
+ *   nbuf=2..5              transfers in flight (raised until >= 3 ms queued)
  *   in_nbuf=2..8           IN reads in flight (default: nbuf). Capture latency
  *                          does not depend on it; a deeper IN queue only gives
  *                          late callbacks more room before the clock resyncs

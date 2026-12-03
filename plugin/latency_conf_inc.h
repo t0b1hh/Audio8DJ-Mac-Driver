@@ -61,7 +61,7 @@ static inline int A8DJ_LatencyOverrideValid(const char *arg)
     if (*end) return 0;
     size_t n = (size_t)(eq - arg);
     if (n == 7 && !memcmp(arg, "uframes", 7)) return v >= 8 && v <= 32 && v % 8 == 0;
-    if (n == 4 && !memcmp(arg, "nbuf", 4)) return v >= 2 && v <= 4;
+    if (n == 4 && !memcmp(arg, "nbuf", 4)) return v >= 2 && v <= 5;
     if (n == 7 && !memcmp(arg, "in_nbuf", 7)) return v >= 2 && v <= 8;
     if ((n == 12 && !memcmp(arg, "in_margin_us", 12)) || (n == 13 && !memcmp(arg, "out_margin_us", 13)))
         return v >= 0 && v <= 100000;

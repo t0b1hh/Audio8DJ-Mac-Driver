@@ -49,10 +49,10 @@ static void TestValid(void)
 {
     assert(A8DJ_LatencyPresetValid("safe") && A8DJ_LatencyPresetValid("fast"));
     assert(!A8DJ_LatencyPresetValid("slow") && !A8DJ_LatencyPresetValid(""));
-    const char *good[] = { "uframes=8", "uframes=32", "nbuf=2", "nbuf=4", "in_nbuf=2", "in_nbuf=8",
+    const char *good[] = { "uframes=8", "uframes=32", "nbuf=2", "nbuf=5", "in_nbuf=2", "in_nbuf=8",
                            "in_margin_us=0", "out_margin_us=100000" };
     for (size_t i = 0; i < sizeof(good) / sizeof(good[0]); i++) assert(A8DJ_LatencyOverrideValid(good[i]));
-    const char *bad[] = { "uframes=12", "uframes=40", "nbuf=1", "nbuf=5", "in_nbuf=1", "in_nbuf=9",
+    const char *bad[] = { "uframes=12", "uframes=40", "nbuf=1", "nbuf=6", "in_nbuf=1", "in_nbuf=9",
                           "in_margin_us=-1", "out_margin_us=100001", "preset=low", "hw_latency_in_us=5",
                           "name=x", "in_nbuf", "in_nbuf=", "in_nbuf=6x", "=6", "in_nbuf=6\nname=x" };
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) assert(!A8DJ_LatencyOverrideValid(bad[i]));
