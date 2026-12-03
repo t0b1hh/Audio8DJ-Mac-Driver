@@ -98,6 +98,14 @@ if [ -n "$foreign" ]; then
     exit 1
 fi
 
+if [ "$(status streaming)" != 0 ]; then         # e.g. right after a previous run
+    echo "waiting for the audio stream to stop..."
+    for _ in $(seq 50); do                      # wait up to 5 s
+        [ "$(status streaming)" = 0 ] && break
+        sleep 0.1
+    done
+fi
+
 midi_check "without audio" 0
 route_check "A 1/2 -> C 5/6" 1 5
 route_check "B 3/4 -> D 7/8" 3 7
