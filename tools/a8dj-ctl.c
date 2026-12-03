@@ -15,7 +15,10 @@
  *   a8dj-ctl name                     (show the device name and serial number)
  *   a8dj-ctl name "A8 Live"           (name the connected device, by serial number)
  *   a8dj-ctl name --default "Studio"  (name for devices without their own name)
- *   An empty name removes the line. The config file is A8DJ_CONF if set (tests).
+ *   An empty name removes the line.
+ *   a8dj-ctl latency                  (show the latency setting and the driver's values)
+ *   a8dj-ctl latency low in_nbuf=6    (set a preset, optionally with overrides)
+ *   The config file is A8DJ_CONF if set (tests).
  *
  * Exit codes: 0 success, 1 runtime failure (device, property or USB access),
  * 2 usage error.
@@ -39,6 +42,7 @@
 #include <unistd.h>
 #include "midi_ports.h"
 #include "device_name_inc.h"
+#include "latency_conf_inc.h"
 
 #define kDeviceUID           "hnAudio8DJ:0"
 #define kA8DJPropertyControl 'hnCT'
@@ -411,37 +415,48 @@ static const char *ConfigPath(void)
     return "/Users/Shared/audio8dj.conf";
 }
 
+static char gConfText[16384];                        ///< config file contents, read by ReadConfig
+static char gConfOut[sizeof(gConfText) + 512];       ///< new contents, written by ReplaceConfig
+
 /**
- * Sets one name line in the config file, keeping all other lines and the
- * file mode. Writes a temporary file next to it and renames it over, so the
- * driver never reads a half-written file.
+ * Reads the config file into gConfText ("" if there is none).
  *
- * @param key  "name" or "name.<serial>".
- * @param name New name, "" to remove the line.
+ * @param mode Receives the file mode, 0644 if there is no file.
  * @return 0 on success, 1 on a file error.
  */
-static int WriteName(const char *key, const char *name)
+static int ReadConfig(mode_t *mode)
 {
     const char *path = ConfigPath();
-    static char text[16384], out[sizeof(text) + 256];
-    mode_t mode = 0644;
+    *mode = 0644;
+    gConfText[0] = 0;
     FILE *f = fopen(path, "r");
     if (f) {
         struct stat info;
-        if (fstat(fileno(f), &info) == 0) mode = info.st_mode & 07777;
-        size_t n = fread(text, 1, sizeof(text) - 1, f);
+        if (fstat(fileno(f), &info) == 0) *mode = info.st_mode & 07777;
+        size_t n = fread(gConfText, 1, sizeof(gConfText) - 1, f);
         int full = !feof(f);
-        text[n] = 0;
+        gConfText[n] = 0;
         fclose(f);
         if (full) { fprintf(stderr, "%s: too large\n", path); return 1; }
     } else if (errno != ENOENT) {
         perror(path);
         return 1;
     }
-    if (A8DJ_RenderName(text, key, name, out, sizeof(out)) != 0) {
-        fprintf(stderr, "%s: too large\n", path);
-        return 1;
-    }
+    return 0;
+}
+
+/**
+ * Replaces the config file with gConfOut, keeping the file mode. Writes a
+ * temporary file next to it and renames it over, so the driver never reads a
+ * half-written file.
+ *
+ * @param mode File mode.
+ * @return 0 on success, 1 on a file error.
+ */
+static int ReplaceConfig(mode_t mode)
+{
+    const char *path = ConfigPath();
+    const char *out = gConfOut;
     char dir[PATH_MAX], tmp[PATH_MAX];
     snprintf(dir, sizeof(dir), "%s", path);
     snprintf(tmp, sizeof(tmp), "%s/.audio8dj.conf.XXXXXX", dirname(dir));
@@ -456,6 +471,24 @@ static int WriteName(const char *key, const char *name)
         return 1;
     }
     return 0;
+}
+
+/**
+ * Sets one name line in the config file, keeping all other lines.
+ *
+ * @param key  "name" or "name.<serial>".
+ * @param name New name, "" to remove the line.
+ * @return 0 on success, 1 on a file error.
+ */
+static int WriteName(const char *key, const char *name)
+{
+    mode_t mode;
+    if (ReadConfig(&mode)) return 1;
+    if (A8DJ_RenderName(gConfText, key, name, gConfOut, sizeof(gConfOut)) != 0) {
+        fprintf(stderr, "%s: too large\n", ConfigPath());
+        return 1;
+    }
+    return ReplaceConfig(mode);
 }
 
 /**
@@ -519,6 +552,75 @@ static int Name(int argc, char **argv)
 }
 
 /**
+ * Reads a number entry of a dictionary.
+ *
+ * @param d   Dictionary.
+ * @param key Entry key.
+ * @return The value, -1 if missing.
+ */
+static long long DictNumber(CFDictionaryRef d, CFStringRef key)
+{
+    CFTypeRef v = d ? CFDictionaryGetValue(d, key) : NULL;
+    long long n = -1;
+    if (v && CFGetTypeID(v) == CFNumberGetTypeID()) CFNumberGetValue(v, kCFNumberLongLongType, &n);
+    return n;
+}
+
+/**
+ * "latency" subcommand: shows the latency setting, or sets a preset with
+ * optional overrides (see latency_conf_inc.h).
+ *
+ * @param argc Arguments after "latency".
+ * @param argv Nothing, or a preset and "key=value" overrides.
+ * @return 0 on success, 1 on a file error, 2 for a usage error or an invalid
+ *         key or value (the file stays unchanged).
+ */
+static int Latency(int argc, char **argv)
+{
+    mode_t mode;
+    if (argc == 0) {
+        if (ReadConfig(&mode)) return 1;
+        char setting[256];
+        A8DJ_DescribeLatency(gConfText, setting, sizeof(setting));
+        printf("setting        %s\n", setting);
+        AudioObjectID dev = FindDevice();
+        CFDictionaryRef status = dev == kAudioObjectUnknown ? NULL : CopyDict(dev, kA8DJPropertyStatus);
+        if (!status) {
+            printf("(driver not found: no effective values)\n");
+            return 0;
+        }
+        // The driver's values: the file as of the last time no app used the device.
+        printf("uframes        %lld\nnbuf           %lld\nin_nbuf        %lld\nin_margin_us   %lld\nout_margin_us  %lld\n",
+               DictNumber(status, CFSTR("uframes")), DictNumber(status, CFSTR("nbuf")),
+               DictNumber(status, CFSTR("inNbuf")), DictNumber(status, CFSTR("inMarginUs")),
+               DictNumber(status, CFSTR("outMarginUs")));
+        CFRelease(status);
+        return 0;
+    }
+    if (!A8DJ_LatencyPresetValid(argv[0])) {
+        fprintf(stderr, "unknown preset %s: safe, mid, low or fast\n", argv[0]);
+        return 2;
+    }
+    for (int i = 1; i < argc; i++) {
+        if (!A8DJ_LatencyOverrideValid(argv[i])) {
+            fprintf(stderr, "invalid override %s: uframes=8|16|24|32, nbuf=2..4, in_nbuf=2..8, "
+                            "in_margin_us=0..100000, out_margin_us=0..100000\n", argv[i]);
+            return 2;
+        }
+    }
+    if (ReadConfig(&mode)) return 1;
+    if (A8DJ_RenderLatency(gConfText, argv[0], (const char *const *)argv + 1, argc - 1,
+                           gConfOut, sizeof(gConfOut)) != 0) {
+        fprintf(stderr, "%s: too large\n", ConfigPath());
+        return 1;
+    }
+    if (ReplaceConfig(mode)) return 1;
+    A8DJ_DescribeLatency(gConfOut, gConfText, sizeof(gConfText));
+    printf("latency %s (applies once no app uses the device)\n", gConfText);
+    return 0;
+}
+
+/**
  * Prints the usage text to stderr.
  *
  * @return Always 2 (usage error exit code).
@@ -528,6 +630,7 @@ static int Usage(void)
     fprintf(stderr,
         "usage: a8dj-ctl status | get | raw | watch | midiloop | usb\n"
         "       a8dj-ctl name [NAME] | name --default NAME\n"
+        "       a8dj-ctl latency [safe|mid|low|fast [uframes=N] [nbuf=N] [in_nbuf=N] [in_margin_us=N] [out_margin_us=N]]\n"
         "       a8dj-ctl set mode=tc-vinyl|tc-cd|phono [liftVinyl=0|1] [liftCdLine=0|1] [liftPhono=0|1] [lock=0|1]\n");
     return 2;
 }
@@ -535,7 +638,7 @@ static int Usage(void)
 /**
  * Dispatches the subcommand.
  *
- * "midiloop", "usb" and "name" look up what they need themselves; all other
+ * "midiloop", "usb", "name" and "latency" look up what they need themselves; all other
  * commands need the CoreAudio device.
  *
  * @param argc Argument count.
@@ -549,6 +652,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "midiloop") == 0) return MidiLoop();
     if (strcmp(argv[1], "usb") == 0) return UsbDescriptors();
     if (strcmp(argv[1], "name") == 0) return Name(argc - 2, argv + 2);
+    if (strcmp(argv[1], "latency") == 0) return Latency(argc - 2, argv + 2);
     AudioObjectID dev = FindDevice();
     if (dev == kAudioObjectUnknown) {
         fprintf(stderr, "%s not found in CoreAudio (driver installed? device connected?)\n", kDeviceUID);

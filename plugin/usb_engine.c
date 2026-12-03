@@ -2682,7 +2682,8 @@ static int IsCommentLine(const char *line)
  * Applies a preset line (first pass of LoadConfig).
  *
  * Presets first, then individual keys, wherever they sit in the file:
- * set-latency.sh appends the preset line after any tuning keys.
+ * a8dj-ctl latency writes overrides after the preset line, and older
+ * set-latency.sh versions appended the preset line after tuning keys.
  *
  * @param line Config line; anything but a known preset is ignored.
  */

@@ -30,24 +30,17 @@ resyncs. Upstream measured fast clean on its Mac (6.7 ms at buffer 32).
 EOF
 }
 
-# Replace the profile lines only; measured hardware latencies
-# (hw_latency_in_us / hw_latency_out_us) and comments stay as they were.
+# a8dj-ctl writes the profile: it replaces the latency lines (in_nbuf too) and
+# keeps measured hardware latencies, names and comments.
 write_profile() {
-    local tmp
-    tmp=$(mktemp)
-    if [ -f "$CONF" ]; then
-        grep -v -E '^[[:space:]]*(preset|uframes|nbuf|in_margin_us|out_margin_us)[[:space:]]*=|^# profile:' \
-            "$CONF" > "$tmp" || true
+    local ctl
+    ctl=$(command -v a8dj-ctl || true)
+    [ -n "$ctl" ] || ctl="$(dirname "$0")/../build/bin/a8dj-ctl"
+    if [ ! -x "$ctl" ]; then
+        echo "a8dj-ctl not found: install the driver package or run scripts/build.sh" >&2
+        exit 1
     fi
-    echo "# profile: $1" >> "$tmp"
-    case "$1" in
-    # Spelled out rather than preset=fast so drivers that predate the preset
-    # name still apply it.
-    fast) printf 'uframes=8\nnbuf=3\nin_margin_us=500\n' >> "$tmp" ;;
-    *)    echo "preset=$1" >> "$tmp" ;;
-    esac
-    cat "$tmp" > "$CONF"
-    rm -f "$tmp"
+    A8DJ_CONF="$CONF" "$ctl" latency "$1" >/dev/null
 }
 
 case "${1:-}" in
