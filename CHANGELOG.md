@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1]
+
+- Build: `scripts/build.sh` notes that building the tools and the app may take several minutes on older systems, and prints `built:` with the output folder when done.
+- Documentation: the README compares the driver with OpenA8DJ.
+
 ## [0.3.0]
 
 - Device name configurable per device by USB serial number: `name=` and `name.<serial>=` in `/Users/Shared/audio8dj.conf`, `a8dj-ctl name`, name field in the app settings. Applies between sessions; the status reports `name` and `serial`.

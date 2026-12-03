@@ -12,6 +12,8 @@ sh plugin/build.sh
 
 mkdir -p build/bin
 
+echo "building tools and app (may take several minutes on older systems)..."
+
 for name in a8dj-midid a8dj-audio a8dj-loopback a8dj-ctl; do
     case "$name" in
         a8dj-midid) frameworks=(-framework CoreAudio -framework CoreMIDI -framework CoreFoundation) ;;
@@ -29,3 +31,5 @@ for name in a8dj-midid a8dj-audio a8dj-loopback a8dj-ctl; do
 done
 
 bash scripts/build-app.sh
+
+echo "built: $(pwd)/build"
