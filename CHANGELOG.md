@@ -5,6 +5,7 @@
 - Build: `scripts/build.sh` notes that building the tools and the app may take several minutes on older systems, and prints `built:` with the output folder when done.
 - Self-test: waits up to 5 s for a running audio stream to stop (with a note) before the MIDI-only check, so back-to-back runs no longer fail with `streaming is 1, expected 0`.
 - Documentation: the README compares the driver with OpenA8DJ.
+- Documentation: tested on a late 2013 Intel MacBook Pro (`make hwtest` passes; `mid` recommended for older Intel Macs, `low` has sporadic resyncs there).
 
 ## [0.3.0]
 
