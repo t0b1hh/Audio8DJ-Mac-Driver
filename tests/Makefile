@@ -63,6 +63,7 @@ test: $(addprefix $(B)/,control_test device_name_test latency_conf_test config_f
 	$(B)/midi_transport_test
 	bash conflict_test.sh
 	bash selftest_test.sh
+	bash benchmark_test.sh
 	bash ctl_name_test.sh
 
 clean:

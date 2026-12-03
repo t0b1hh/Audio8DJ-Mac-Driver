@@ -3,7 +3,7 @@
 ## Context
 Heute habe ich auf einem MacBook Pro Late 2013 (Intel) die Profile von Hand verglichen: Profil umschalten, Selftest-Läufe zählen, Event-Log auswerten. Das hat über eine Stunde gedauert. Ergebnis: `low` (9,65 ms Round Trip bei Puffer 64) hat dort etwa alle 3–4 min einen Aussetzer, `mid` lief sauber, liegt mit 13,65 ms aber über den etwa 10 ms, die für DJing mit Timecode-Vinyl wünschenswert sind. Damit Empfehlungen pro Mac-Klasse auf Daten beruhen, sollen auch andere Nutzer so eine Messung machen und ihr Ergebnis auf GitHub einstellen können.
 
-Ziel: ein Befehl, der ohne Aufsicht läuft (≈ 20 min, mit Zwischenstufen bis ≈ 35 min). Er misst die Profile, sucht bei Bedarf Zwischenstufen, bestätigt den besten Kandidaten mit einem längeren Lauf und empfiehlt eine Einstellung: ein Preset oder eigene Werte. Der Report ist speicherbar und kopierbar und enthält die Mac-Daten. Start per Kommandozeile oder aus der App; in der App lässt sich die Empfehlung übernehmen.
+Ziel: ein Befehl, der ohne Aufsicht läuft (Standardmodus `simple` ≈ 20–40 min, siehe **Modi**). Er misst die Profile, sucht bei Bedarf Zwischenstufen, bestätigt den besten Kandidaten mit einem längeren Lauf und empfiehlt eine Einstellung: ein Preset oder eigene Werte. Der Report ist speicherbar und kopierbar und enthält die Mac-Daten. Start per Kommandozeile oder aus der App; in der App lässt sich die Empfehlung übernehmen.
 
 ## Entscheidungen
 - **Weg B:** ein einziges Shell-Skript `a8dj-benchmark` enthält die gesamte Messlogik. Die App startet es im Tab „Diagnostics“ im Hintergrund und zeigt den Fortschritt dort an, wie beim vorhandenen Loopback-Test (`runLoopback`, `SettingsWindow.swift:356`). Verworfen wurden A (Terminal-Fenster: wirkt für Laien technisch, und B ist dank `runLoopback` kaum teurer) und C (die Messung nativ in Swift, dann gäbe es sie doppelt).
@@ -28,9 +28,21 @@ Ziel: ein Befehl, der ohne Aufsicht läuft (≈ 20 min, mit Zwischenstufen bis �
 ## Schritt 2: `tools/a8dj-benchmark.sh`
 Muster: `tools/a8dj-selftest.sh` (Funktion `status`, Parsen der Ausgabe von `a8dj-loopback`, Fakes über `A8DJ_CTL` / `A8DJ_LOOPBACK`).
 
-**Aufruf:** `a8dj-benchmark [--minutes N] [--confirm-minutes M] [--target-ms T] [--out 3] [--in 7] [--full]`
+**Aufruf:** `a8dj-benchmark [--mode quick|simple|medium|full] [--minutes N] [--confirm-minutes M] [--target-ms T] [--out 3] [--in 7]`
 - Standard: 48 kHz, gemessen bei Puffer 64, Route Out 3/4 → In 7/8 (dieselbe Verkabelung wie beim Selftest), 3 min pro Kandidat in der Suche, 10 min für die Bestätigung, Ziel 10 ms bei Puffer 32.
-- `--full`: zusätzlich 44,1 und 96 kHz, Puffer 32 und 128 sowie die zweite Route 1/2 → 5/6. Dauert mehrere Stunden, gedacht für einen Lauf über Nacht. Die Empfehlung gilt weiter für 48 kHz.
+- `--minutes`, `--confirm-minutes`, `--target-ms` überschreiben die Werte des Modus.
+
+**Modi** (Stand 2026-12-03, mit dem User abgestimmt; ersetzt `--full`). Die Dauer steht in `--help`, in der App und in der Doku.
+
+| Modus | Inhalt | Dauer |
+|---|---|---|
+| `quick` | Suche 1 min, Bestätigung 3 min | ≈ 6–12 min |
+| `simple` (Standard) | Suche 3 min, Bestätigung 10 min | ≈ 20–40 min |
+| `medium` | `simple` + Matrix für fest `fast`, `low`, `mid` (einheitlich, damit Reports verschiedener Macs vergleichbar sind) | ≈ 3–3,5 h |
+| `full` | `simple` + Matrix für alle Kandidaten aus der Suche | ≈ 3,5–6 h |
+
+- Matrix: 44,1, 48 und 96 kHz × Puffer 32, 64 und 128 × Route 3/4 → 7/8 und 1/2 → 5/6, ohne die schon gemessene Standardkombination. 17 Läufe à 3 min, ≈ 51 min pro Kandidat. Ergebnisse in einer zweiten Tabelle. Die Empfehlung gilt immer für 48 kHz, Puffer 64, Route 3/4 → 7/8.
+- `quick`: Die Empfehlung bekommt den Hinweis „quick: short runs may miss dropouts that come every few minutes; confirm with simple.“
 
 **Kandidaten**, geordnet von schnell nach langsam:
 
@@ -63,24 +75,26 @@ Muster: `tools/a8dj-selftest.sh` (Funktion `status`, Parsen der Ausgabe von `a8d
      - Round Trip: Zeile `round trip as seen by apps ~ … = X ms`. Der Wert für Puffer 32 ist dieser Wert minus 2 × 32 Frames.
      - Gestörte und fehlende Blöcke.
      - Resyncs: `resyncsIn` + `resyncsOut` aus `a8dj-ctl status`.
-     - Requeue-Fehler und größte Lücke: aus `/tmp/a8dj-events.log`, nur der Abschnitt ab der letzten Zeile `=== … start`.
+     - Requeue-Fehler und größte Lücke: aus `/tmp/a8dj-events.log`, nur der Abschnitt ab der letzten Zeile `=== … start`. Größte Lücke mit einer Nachkommastelle (`1.2 ms`).
      - Wirksame Werte: aus derselben `start`-Zeile (`uframes`, `nbuf`, `in_nbuf`). Weichen sie von der gewünschten Einstellung ab, wird das im Report vermerkt.
    - Fortschritt ausgeben, z. B. `[3/5] low + in_nbuf=6: 3 min … done, 0 resyncs`.
+   - Aussetzer sind Messergebnisse (Kandidat nicht sauber), der Benchmark läuft weiter. Abgebrochen wird nur, wenn `a8dj-loopback` selbst mit einem Fehlercode endet (Gerät weg, IO startet nicht, Samplerate nicht setzbar): Meldung, Config zurück, Exit 1, kein Report.
 5. **Bestätigung:** Der Kandidat ist der schnellste saubere, der das Ziel erreicht. Erreicht keiner das Ziel, ist es der schnellste saubere überhaupt. Er läuft noch einmal 10 min.
    - Ist er sauber, wird er empfohlen.
    - Sonst kommt der nächstlangsamere saubere Kandidat dran, ebenfalls mit 10 min.
+   - Fällt eine Zwischenstufe durch, werden zuerst die noch nicht gemessenen langsameren Zwischenstufen gesucht (Suchdauer); die erste saubere ist der nächste Kandidat, erst danach `mid`. Ziel: die sauberste Einstellung mit der geringsten Latenz (abgestimmt 2026-12-03).
    - Höchstens zwei Bestätigungsläufe. Danach lautet die Empfehlung „none confirmed, see troubleshooting“.
 6. **Empfehlung:**
    - Preset: `Recommended: mid (12.3 ms at buffer 32)` plus der Befehl `a8dj-ctl latency mid`.
    - Eigene Werte: `Recommended: custom, low + in_nbuf=6 (8.3 ms at buffer 32)` plus `a8dj-ctl latency low in_nbuf=6` und die Config-Zeilen.
-   - Liegt die Empfehlung über dem Ziel, steht dabei: „above the 10 ms target; for scratching consider …“.
+   - Liegt die Empfehlung über dem Ziel, steht dabei: „Note: above the 10 ms target: scratching may feel less direct, beatmatching is less critical.“
    - Zusätzlich gibt das Skript eine maschinenlesbare Zeile für die App aus: `recommend: low in_nbuf=6`.
 
 **Mac-Daten** (ohne Seriennummer, Rechner- oder Nutzernamen):
 - `sysctl -n hw.model`, `machdep.cpu.brand_string`, `hw.ncpu`, `hw.memsize` (in GB),
 - `sw_vers -productVersion` und `-buildVersion`,
 - `uname -m` und ob Rosetta aktiv ist (`sysctl -n sysctl.proc_translated`),
-- Treiberversion aus der `Info.plist` des installierten Treiber-Bundles (`CFBundleShortVersionString`), Version von `a8dj-benchmark`,
+- Treiberversion aus der `Info.plist` des installierten Treiber-Bundles (`CFBundleShortVersionString`), Version von `a8dj-benchmark` (eigene Zeile „Benchmark“ im Report),
 - Input-Modus aus `a8dj-ctl get`.
 
 **Report** (Markdown):
@@ -116,7 +130,8 @@ Recommended: custom, low + in_nbuf=6 (8.3 ms at buffer 32)
 - Parsen der Werte und der Umrechnung auf Puffer 32,
 - Zwischenstufen nur, wenn kein Preset das Ziel sauber erreicht; Stopp bei der ersten sauberen,
 - `safe` nur, wenn `mid` nicht sauber ist,
-- Bestätigung: der Fallback auf den nächstlangsameren Kandidaten und die Grenze von zwei Läufen,
+- Bestätigung: der Fallback (erst restliche Zwischenstufen, dann der nächstlangsamere Kandidat) und die Grenze von zwei Läufen,
+- die Modi: Laufdauern, Matrix-Kandidaten bei `medium`/`full`, Hinweis bei `quick`,
 - die Empfehlungszeilen (Preset und eigene Werte, Zeile `recommend:`),
 - die Config-Datei ist nach dem Ende und nach SIGTERM byte-gleich wie vorher (auch der Fall „es gab keine Datei“),
 - der Report enthält keinen `hostname`/`whoami`.
@@ -131,7 +146,7 @@ In `tests/Makefile` eintragen.
 ## Schritt 4: App, Tab „Diagnostics“ (Weg B)
 Alles in **`app/Sources/SettingsWindow.swift`**. Das vorhandene Ausgabefeld `loopbackOutput` wird mitbenutzt, es gibt keine zweite Textansicht.
 
-- **Knöpfe:** neben „Loopback test…“ kommt „Benchmark…“. Während der Benchmark läuft, heißt der Knopf „Stop“. Nach dem Ende erscheinen „Copy report“, „Show in Finder“ und „Apply recommendation“. Alle drei sind ausgegraut, solange kein Report bzw. keine Empfehlung da ist.
+- **Knöpfe:** neben „Loopback test…“ kommt „Benchmark…“, davor ein Auswahlmenü mit den vier Modi samt Dauer, z. B. „simple (20–40 min)“; Standard `simple`. Während der Benchmark läuft, heißt der Knopf „Stop“. Nach dem Ende erscheinen „Copy report“, „Show in Finder“ und „Apply recommendation“. Alle drei sind ausgegraut, solange kein Report bzw. keine Empfehlung da ist.
 - **Start:** ein `Process` mit `/usr/local/bin/a8dj-benchmark`, aufgebaut wie `runLoopback`. Die Ausgabe wird aber live übernommen: `pipe.fileHandleForReading.readabilityHandler` hängt jeden Block über die Main Queue an `loopbackOutput` an und scrollt ans Ende. Fehlt das Skript, erscheint dieselbe Fehlermeldung wie bei `a8dj-loopback not found`.
 - **Ende** (`terminationHandler`): die Zeilen `report: <path>` und `recommend: …` aus der Ausgabe lesen und merken. Danach den Report-Inhalt aus der Datei in `loopbackOutput` anzeigen und die Knöpfe aktivieren. Ein Exit-Code ≠ 0 bleibt mit der letzten Ausgabe stehen, z. B. „foreign client“ oder „no signal“.
 - **Apply recommendation:** trägt Preset und Overrides in die Felder des Tabs „Latency“ ein (`fields`, siehe `SettingsWindow.swift:310`; `in_nbuf` ist dort schon ein Feld) und wechselt in den Tab. Gespeichert wird erst mit „Save“, genau wie bei „Übernehmen“ im Loopback-Test (`adoptMeasurement`). Das Parsen der Zeile `recommend:` kommt als testbare Funktion in `ConfigFile.swift` und bekommt einen Test in `tests/config_file_test.swift`.
@@ -142,7 +157,7 @@ Alles in **`app/Sources/SettingsWindow.swift`**. Das vorhandene Ausgabefeld `loo
   - Loopback-Test, Benchmark und Sprachwechsel sperren sich gegenseitig, denn der Sprachwechsel startet die App neu.
   - Speichern im Tab „Latency“ ist gesperrt, solange der Benchmark läuft, weil er die Config umschaltet. Nach dem Ende liest `refresh()` die Config neu ein.
 - **App beendet:** Läuft beim Beenden ein Benchmark, schickt die App `terminate()` an den Prozess (in `applicationWillTerminate` oder beim Schließen des Fensters). So stellt der `trap` die Config wieder her.
-- **Hinweistext** unter den Knöpfen: „Benchmark: 20 to 35 minutes, cable from output 3/4 to input 7/8, quit audio apps first. Recommends a latency setting; the report is saved on the Desktop.“
+- **Hinweistext** unter den Knöpfen: „Benchmark: 6 minutes to 6 hours depending on the mode, cable from output 3/4 to input 7/8, quit audio apps first. Recommends a latency setting; the report is saved on the Desktop.“
 - **Strings** in `app/Resources/{en,de,ja}.lproj/Localizable.strings`. Die Ausgabe des Skripts bleibt englisch, wie bei `a8dj-loopback`.
 - Der Tab „Diagnostics“ wird höher. Prüfen, dass das Fenster weiterhin passt (siehe 0.3.0: „no longer gets cut off at the bottom“).
 
@@ -154,7 +169,7 @@ Es gilt überall dieselbe Verkabelung wie beim Selftest: **Out 1/2 → In 5/6** 
 - Hinweistext in `SettingsWindow.swift:167` und die Strings in allen drei Sprachen anpassen: „Loopback: cables from output 1/2 to input 5/6 and from output 3/4 to input 7/8 …“.
 - Doku: `docs/app.md`, `docs/app.de.md`, `docs/app.ja.md` (jeweils Zeile 48) und `docs/cli.md:68` („runs the same test on 7/8“).
 - Unverändert bleibt Schritt 11 in `docs/hardware-test.md` / `.de.md`: Er misst bewusst den Kopfhörerausgang 7/8 und folgt damit der Messung von Upstream.
-- Der Benchmark nutzt standardmäßig die Route 3/4 → 7/8, mit `--full` beide Routen. Das passt zu dieser Verkabelung.
+- Der Benchmark nutzt standardmäßig die Route 3/4 → 7/8, mit `medium`/`full` beide Routen. Das passt zu dieser Verkabelung.
 
 ## Schritt 5: GitHub und Doku
 - `.github/ISSUE_TEMPLATE/benchmark_result.md`: Titel „Benchmark: <Mac model>“, ein Feld zum Einfügen des Reports, optional die genutzte DAW bzw. DJ-Software und Auffälligkeiten.
