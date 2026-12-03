@@ -23,6 +23,18 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
                                 ("liftPhono", L("Ground lift for phono")), ("lock", L("Lock the front-panel switch"))]
     /// LaunchAgent that starts the app at login; its presence is the checkbox state.
     private static let agentPath = NSHomeDirectory() + "/Library/LaunchAgents/de.hn-worx.a8dj.app.plist"
+    /// Info.plist of the installed driver bundle (scripts/package.py).
+    private static let driverInfoPath = "/Library/Audio/Plug-Ins/HAL/hnAudio8DJ.driver/Contents/Info.plist"
+
+    /// Formats a bundle version as "0.3.1 (2612031722)", the build number being the build time.
+    ///
+    /// - Parameter info: The bundle's Info.plist, nil if it is missing.
+    /// - Returns: The version, or "not installed" without a version.
+    private static func version(_ info: [String: Any]?) -> String {
+        guard let short = info?["CFBundleShortVersionString"] as? String else { return L("not installed") }
+        guard let build = info?["CFBundleVersion"] as? String else { return short }
+        return "\(short) (\(build))"
+    }
 
     private let driver: DriverClient
     private var window: NSWindow?
@@ -186,6 +198,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         loginCheck.action = #selector(toggleLogin)
         loginCheck.state = FileManager.default.fileExists(atPath: Self.agentPath) ? .on : .off
         app.addArrangedSubview(loginCheck)
+        app.addArrangedSubview(row(L("App version"), NSTextField(labelWithString: Self.version(Bundle.main.infoDictionary))))
+        let driverInfo = NSDictionary(contentsOfFile: Self.driverInfoPath) as? [String: Any]
+        app.addArrangedSubview(row(L("Driver version"), NSTextField(labelWithString: Self.version(driverInfo))))
 
         let tabPages = [(L("Device"), device), (L("Latency"), latency), (L("Diagnostics"), diagnosis), (L("App"), app)]
         pages = tabPages.map(\.1)

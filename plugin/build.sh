@@ -13,6 +13,8 @@ rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
 
 cp Info.plist "$BUNDLE/Contents/Info.plist"
+# Build number: local time YYMMDDHHMM, or A8DJ_BUILD from scripts/build.sh.
+plutil -replace CFBundleVersion -string "${A8DJ_BUILD:-$(date +%y%m%d%H%M)}" "$BUNDLE/Contents/Info.plist"
 
 clang -bundle \
       -arch arm64 -arch x86_64 \

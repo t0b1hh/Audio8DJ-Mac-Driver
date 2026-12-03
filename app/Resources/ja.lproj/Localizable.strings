@@ -14,7 +14,9 @@
 "Device" = "デバイス";
 "Diagnostics" = "診断";
 "Driver default" = "ドライバー既定値";
+"Driver version" = "ドライバのバージョン";
 "App" = "アプリ";
+"App version" = "アプリのバージョン";
 "Ground lift for phono" = "Phono時のグラウンドリフト";
 "Ground lift for TC CD/line" = "TC CD/Line時のグラウンドリフト";
 "Ground lift for TC vinyl" = "TC Vinyl時のグラウンドリフト";
@@ -30,6 +32,7 @@
 "MIDI off" = "MIDIオフ";
 "Name" = "名前";
 "No device connected." = "デバイスが接続されていません。";
+"not installed" = "未インストール";
 "no" = "いいえ";
 "off" = "オフ";
 "Open event log" = "イベントログを開く";

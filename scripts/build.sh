@@ -8,6 +8,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# One build number (local time, YYMMDDHHMM) for driver and app, so the app's
+# App tab shows the same build for both.
+export A8DJ_BUILD=${A8DJ_BUILD:-$(date +%y%m%d%H%M)}
+
 sh plugin/build.sh
 
 mkdir -p build/bin

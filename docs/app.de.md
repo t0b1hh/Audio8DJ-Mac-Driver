@@ -53,3 +53,4 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
 
 - **Sprache:** System (Standard), English, Deutsch, 日本語. Zum Umschalten startet die App neu, Audio und MIDI laufen weiter.
 - **Beim Anmelden starten:** legt einen LaunchAgent in `~/Library/LaunchAgents` an.
+- **App-Version, Treiber-Version:** die installierten Versionen; nach einem Update sollten beide gleich sein, auch die Build-Nummer (Build-Zeit, JJMMTTHHMM). „nicht installiert“ heißt, der Treiber fehlt.

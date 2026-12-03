@@ -53,3 +53,4 @@ When another program holds the device, the menu names it ([details](troubleshoot
 
 - **Language:** System (default), English, Deutsch, 日本語. The app restarts to switch; audio and MIDI keep running.
 - **Start at login:** adds a LaunchAgent in `~/Library/LaunchAgents`.
+- **App version, Driver version:** the installed versions; after an update both should match, including the build number (build time, YYMMDDHHMM). "not installed" means the driver is missing.

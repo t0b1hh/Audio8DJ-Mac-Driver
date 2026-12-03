@@ -14,7 +14,9 @@
 "Device" = "Gerät";
 "Diagnostics" = "Diagnose";
 "Driver default" = "Treiber-Standard";
+"Driver version" = "Treiber-Version";
 "App" = "App";
+"App version" = "App-Version";
 "Ground lift for phono" = "Ground Lift bei Phono";
 "Ground lift for TC CD/line" = "Ground Lift bei TC CD/Line";
 "Ground lift for TC vinyl" = "Ground Lift bei TC Vinyl";
@@ -30,6 +32,7 @@
 "MIDI off" = "MIDI aus";
 "Name" = "Name";
 "No device connected." = "Kein Gerät verbunden.";
+"not installed" = "nicht installiert";
 "no" = "nein";
 "off" = "aus";
 "Open event log" = "Ereignis-Log öffnen";

@@ -9,6 +9,8 @@ rm -rf "$APP" build/app-obj
 mkdir -p "$APP/Contents/MacOS" build/app-obj
 
 cp app/Info.plist "$APP/Contents/Info.plist"
+# Build number: local time YYMMDDHHMM, or A8DJ_BUILD from scripts/build.sh.
+plutil -replace CFBundleVersion -string "${A8DJ_BUILD:-$(date +%y%m%d%H%M)}" "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 cp -R app/Resources/*.lproj "$APP/Contents/Resources/"
 
