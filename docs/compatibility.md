@@ -25,7 +25,11 @@ Older Intel Macs: use `mid` (`bash scripts/set-latency.sh mid`). Its round trip 
 
 Not yet validated on hardware: macOS 11 Big Sur; see [hardware-test.md](hardware-test.md).
 
-Known limitations:
+## Contributing results
+
+Which latency setting runs cleanly depends on the Mac. Run `a8dj-benchmark` (see [cli.md](cli.md#a8dj-benchmark)) or Diagnostics → Benchmark… in the app and post the report as a [benchmark issue](https://github.com/t0b1hh/Audio8DJ-Mac-Driver/issues/new?template=benchmark_result.md). The report contains the Mac model, chip, memory and macOS version, but no serial number, computer or user name.
+
+## Known limitations
 
 - While the device is connected the driver holds its USB interface, so no other software can open it.
 - Programs that open USB devices (Google Chrome, UA Connect) cause dropouts; quit them while using the interface. See [troubleshooting](troubleshooting.md#other-programs-holding-the-device).

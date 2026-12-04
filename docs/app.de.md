@@ -37,7 +37,7 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
 
 ### Diagnose
 
-<img src="assets/app-diagnostics.png" width="560" alt="Einstellungen, Tab Diagnose: Zähler, Ereignis-Log, Loopback-Test">
+<img src="assets/app-diagnostics.png" width="560" alt="Einstellungen, Tab Diagnose: Zähler, Ereignis-Log, Loopback-Test, Benchmark">
 
 - **Zähler:** Verbindung, Streaming, MIDI, Firmware, Resyncs, Aussetzer, Clock-Abweichung, MIDI-Fehler. Ziel ist überall null.
 - **Ereignis-Log öffnen:** `/tmp/a8dj-events.log`, eine Zeile pro Resync und während des Streamings eine Zusammenfassung pro Sekunde:
@@ -45,7 +45,13 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
   <img src="assets/log-window.png" width="560" alt="Ereignis-Log mit Resync-Zeilen">
 
   Viele `resync`-Zeilen bedeuten gestörtes USB-Timing, siehe [Troubleshooting (englisch)](troubleshooting.md).
+- **Verkabelung** für Loopback-Test und Benchmark, von der Rückseite (back) zur Vorderseite (front):
+
+  <img src="assets/loopback-cabling.svg" width="560" alt="Loopback-Verkabelung: Ausgang A 1/2 auf Eingang C 5/6, Ausgang B 3/4 auf Eingang D 7/8, alle anderen Buchsen frei">
+
+  Der Benchmark mit `quick` und `simple` nutzt nur B 3/4 auf D 7/8. (1) Das MIDI-Kabel braucht nur `make hwtest`.
 - **Loopback-Test:** misst den Roundtrip auf beiden Routen der Selftest-Verkabelung (Ausgang 1/2 auf Eingang 5/6 und Ausgang 3/4 auf Eingang 7/8, je 10 s) und bietet den mittleren Hardware-Anteil als gemeldete Latenz an. Nur ohne laufende Audio-App, das Testsignal ist hörbar.
+- **Benchmark:** startet `a8dj-benchmark` im gewählten Modus (quick 6–15 Min., simple 20–50 Min., medium 3–3,7 Std., full 3,5–6,2 Std.; siehe [cli.md, englisch](cli.md#a8dj-benchmark)) und zeigt den Fortschritt live; der Knopf wird zu „Stopp“. Danach erscheint der Report, gespeichert auf dem Schreibtisch; **Report kopieren** und **Im Finder zeigen** arbeiten damit. Mit Empfehlung bietet ein Dialog an, sie einzutragen: **Empfehlung übernehmen** trägt sie als custom-Werte im Tab „Latenz“ ein, **Speichern** dort schreibt sie. Während des Laufs sind Loopback-Test, Sprachmenü und Speichern im Tab „Latenz“ gesperrt; Beenden der App stoppt den Benchmark und stellt die Config wieder her.
 
 ### App
 

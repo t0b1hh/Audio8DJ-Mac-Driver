@@ -24,6 +24,16 @@ make hwtest
 
 Checks MIDI without audio, then latency, level and dropouts per route, with a MIDI loop while the audio stream runs. Ends with `all checks passed` or the number of failures. Covers steps 6, 9 and 11.
 
+## Benchmark
+
+`make hwtest` runs 20 s per route; dropouts every few minutes slip through. Same cabling, then:
+
+```sh
+a8dj-benchmark --mode quick    # about 6–15 min; default simple: about 20–50 min
+```
+
+Measures `fast`, `low`, `mid` and, if needed, intermediate steps and `safe`, confirms the best candidate with a longer run and ends with `recommend: …` and the report on the Desktop. The config is restored afterwards. Options and modes: [cli.md](cli.md#a8dj-benchmark). Please post the report as a [benchmark issue](https://github.com/t0b1hh/Audio8DJ-Mac-Driver/issues/new?template=benchmark_result.md).
+
 ## Steps
 
 | # | Command / action | Expected |

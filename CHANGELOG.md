@@ -2,6 +2,10 @@
 
 ## [0.3.1]
 
+- Benchmark: `a8dj-benchmark` measures the latency settings unattended (modes quick, simple, medium, full; about 6 minutes to 6 hours), confirms the best candidate with a longer run, falls back to the next slower clean step and recommends a preset or custom values. Saves a Markdown report on the Desktop (no serial number, computer or user name), copies it to the clipboard and restores the config, also on Ctrl-C. Installed to `/usr/local/bin`. Results can be shared through a new benchmark issue template.
+- `a8dj-ctl latency` shows the latency setting and the values the driver runs, and sets a preset with overrides (`a8dj-ctl latency low in_nbuf=6`). `scripts/set-latency.sh` uses it. **Changed:** switching the profile now also resets `in_nbuf` to the default, as it replaces every latency line.
+- App: Benchmark in the Diagnostics tab with mode menu, live output, Stop, Copy report, Show in Finder and Apply recommendation (fills the Latency tab with custom values; saved with Save). The loopback test measures both self-test routes (output 1/2 to input 5/6, output 3/4 to input 7/8) instead of 7/8 to 7/8 and adopts their mean; the Diagnostics tab groups cabling, loopback test and benchmark.
+
 - Driver: `nbuf=5` is accepted (was at most 4), so `uframes=8 nbuf=5` gives a step between `low` (1 ms x 4) and `mid` (2 ms x 3); about 1 ms more output latency than `low`, not yet measured. No preset uses it.
 - App: the App tab of the settings shows the app and driver versions. The build number is the build time (YYMMDDHHMM), set by the build scripts.
 - Build: `scripts/build.sh` notes that building the tools and the app may take several minutes on older systems, and prints `built:` with the output folder when done.

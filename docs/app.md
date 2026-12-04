@@ -37,7 +37,7 @@ When another program holds the device, the menu names it ([details](troubleshoot
 
 ### Diagnostics
 
-<img src="assets/app-diagnostics.png" width="560" alt="Settings, Diagnostics tab: counters, event log, loopback test">
+<img src="assets/app-diagnostics.png" width="560" alt="Settings, Diagnostics tab: counters, event log, loopback test, benchmark">
 
 - **Counters:** connection, streaming, MIDI, firmware, resyncs, dropouts, clock deviation, MIDI errors. All zero is the goal.
 - **Open event log:** `/tmp/a8dj-events.log`, one line per resync and a summary per second while streaming:
@@ -45,7 +45,13 @@ When another program holds the device, the menu names it ([details](troubleshoot
   <img src="assets/log-window.png" width="560" alt="Event log with resync lines">
 
   Many `resync` lines mean the USB timing is disturbed; see [Troubleshooting](troubleshooting.md).
+- **Cabling** for the loopback test and the benchmark, back to front:
+
+  <img src="assets/loopback-cabling.svg" width="560" alt="Loopback cabling: output A 1/2 to input C 5/6, output B 3/4 to input D 7/8, all other sockets empty">
+
+  The `quick` and `simple` benchmark use only B 3/4 to D 7/8. (1) The MIDI cable is only for `make hwtest`.
 - **Loopback test:** measures the round trip on both routes of the self-test cabling (output 1/2 to input 5/6 and output 3/4 to input 7/8, 10 s each), then offers the mean hardware part as reported latency. Only without a running audio app; the test signal is audible.
+- **Benchmark:** runs `a8dj-benchmark` in the mode chosen in the menu (quick 6–15 min, simple 20–50 min, medium 3–3.7 h, full 3.5–6.2 h; see [cli.md](cli.md#a8dj-benchmark)) and shows its progress live; the button turns into Stop. Then the report is shown and saved on the Desktop; **Copy report** and **Show in Finder** work with it. With a recommendation, a dialog offers to fill it in: **Apply recommendation** enters it as custom values in the Latency tab, **Save** there writes it. While the benchmark runs, the loopback test, the language menu and Save in the Latency tab are locked; quitting the app stops the benchmark and restores the config.
 
 ### App
 
