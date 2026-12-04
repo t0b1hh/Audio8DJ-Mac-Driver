@@ -115,9 +115,9 @@ out=$(DIRTY='|fast|low|low in_nbuf=6|mid|' CONFIRM_DIRTY='|low nbuf=5|' run)
 grep -qx 'Recommended: safe (15.7 ms at buffer 32)' <<<"$out"
 grep -q '^Note: above the 10 ms target' <<<"$out"
 
-# At most two confirmation runs.
-out=$(DIRTY='|fast|' CONFIRM_DIRTY='|low|low in_nbuf=6|mid|' run)
-[ "$(steps "$out" | grep -c '0.02 min')" = 2 ]
+# At most three confirmation runs.
+out=$(DIRTY='|fast|' CONFIRM_DIRTY='|low|low in_nbuf=6|low nbuf=5|mid|' run)
+[ "$(steps "$out" | grep -c '0.02 min')" = 3 ]
 grep -qx 'Recommended: none confirmed, see troubleshooting' <<<"$out"
 ! grep -q '^recommend:' <<<"$out"
 cmp -s "$A8DJ_CONF" "$dir/before"
@@ -131,6 +131,16 @@ grep -qx 'recommend: low in_nbuf=6' <<<"$out"
 out=$(DIRTY='|fast|low|' CONFIRM_DIRTY='|low in_nbuf=6|' run)
 [ "$(steps "$out")" = $'fast: 0.01 min\nlow: 0.01 min\nmid: 0.01 min\nlow + in_nbuf=6: 0.01 min\nlow + in_nbuf=6: 0.02 min\n1 ms × 5: 0.01 min\n1 ms × 5: 0.02 min' ]
 grep -qx 'recommend: low nbuf=5' <<<"$out"
+
+# low and 1 ms x 5 fail their confirmation (M3, 2026-12-04): mid, clean in the search, is the third run.
+out=$(DIRTY='|fast|low in_nbuf=6|' CONFIRM_DIRTY='|low|low nbuf=5|' run)
+[ "$(steps "$out")" = $'fast: 0.01 min\nlow: 0.01 min\nmid: 0.01 min\nlow: 0.02 min\nlow + in_nbuf=6: 0.01 min\n1 ms × 5: 0.01 min\n1 ms × 5: 0.02 min\nmid: 0.02 min' ]
+grep -qx 'recommend: mid' <<<"$out"
+
+# mid fails its confirmation: safe, not measured yet, is searched and confirmed.
+out=$(DIRTY='|fast|low|low in_nbuf=6|low nbuf=5|' CONFIRM_DIRTY='|mid|' run)
+[ "$(steps "$out")" = $'fast: 0.01 min\nlow: 0.01 min\nmid: 0.01 min\nlow + in_nbuf=6: 0.01 min\n1 ms × 5: 0.01 min\nmid: 0.02 min\nsafe: 0.01 min\nsafe: 0.02 min' ]
+grep -qx 'recommend: safe' <<<"$out"
 
 # Modes: simple has no matrix; quick runs 1 and 3 min and says so; medium adds the
 # matrix for fast, low and mid, full for every candidate measured.
@@ -150,7 +160,7 @@ out=$(DIRTY='|fast|low|' run --mode full)
 [ "$(matrix "$out" | wc -l | tr -d ' ')" = 68 ]
 matrix "$out" | grep -q '^| low + in_nbuf=6 | 96000 | 128 | 1/2 -> 5/6 | '
 help=$(bash tools/a8dj-benchmark.sh --help)
-grep -q 'about 6-12 min' <<<"$help" && grep -q 'about 3.5-6 h' <<<"$help"
+grep -q 'about 6-15 min' <<<"$help" && grep -q 'about 3.5-6.2 h' <<<"$help"
 status=0; run --mode slow >/dev/null 2>&1 || status=$?
 [ "$status" = 2 ]
 cmp -s "$A8DJ_CONF" "$dir/before"

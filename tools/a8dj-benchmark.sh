@@ -50,10 +50,10 @@ usage() {
 usage: a8dj-benchmark [--mode quick|simple|medium|full] [--minutes N]
                       [--confirm-minutes M] [--target-ms T] [--out 3] [--in 7]
 
---mode quick       search 1 min, confirm 3 min                  about 6-12 min
---mode simple      search 3 min, confirm 10 min (default)       about 20-40 min
---mode medium      simple + matrix for fast, low and mid        about 3-3.5 h
---mode full        simple + matrix for every candidate measured about 3.5-6 h
+--mode quick       search 1 min, confirm 3 min                  about 6-15 min
+--mode simple      search 3 min, confirm 10 min (default)       about 20-50 min
+--mode medium      simple + matrix for fast, low and mid        about 3-3.7 h
+--mode full        simple + matrix for every candidate measured about 3.5-6.2 h
                    matrix: 44.1/48/96 kHz x buffer 32/64/128 x route 3/4 -> 7/8
                    and 1/2 -> 5/6; the recommendation stays at 48 kHz, buffer 64
 --minutes          minutes per candidate in the search and the matrix
@@ -311,27 +311,22 @@ fi
 
 [ "${R_CLEAN[4]}" = 1 ] || run_candidate 5 "$MINUTES" search
 
-# The next candidate after $1 failed its confirmation, in NEXT ("" if none).
-# After low or an intermediate step, the slower intermediate steps not measured
-# yet come first (searched now), so a clean one is not skipped in favour of mid:
-# a 3 min run of low can be clean by luck when it drops out every few minutes.
+# The next candidate after $1 failed its confirmation, in NEXT ("" if none):
+# the next slower step that is clean, searched now if not measured yet, so a
+# clean one is not skipped (a short run can be clean by luck when a setting
+# drops out every few minutes) and safe is tried when mid fails.
 next_candidate() {
     local i
     NEXT=""
-    if [ "$1" = 1 ] || [[ " ${INTERMEDIATES[*]} " == *" $1 "* ]]; then
-        for i in "${INTERMEDIATES[@]}"; do
-            [ "$i" -gt "$1" ] && [ -z "${R_CLEAN[$i]:-}" ] || continue
-            run_candidate "$i" "$MINUTES" search
-            if [ "$LAST_CLEAN" = 1 ]; then NEXT=$i; return; fi
-        done
-    fi
     for i in 0 1 2 3 4 5; do
-        if [ "$i" -gt "$1" ] && [ "${R_CLEAN[$i]:-0}" = 1 ]; then NEXT=$i; return; fi
+        [ "$i" -gt "$1" ] || continue
+        [ -n "${R_CLEAN[$i]:-}" ] || run_candidate "$i" "$MINUTES" search
+        if [ "${R_CLEAN[$i]}" = 1 ]; then NEXT=$i; return; fi
     done
 }
 
 # Confirmation: the fastest clean one within the target, else the fastest
-# clean one; on failure the next candidate; at most two runs.
+# clean one; on failure the next candidate; at most three runs.
 candidate=""
 for i in 0 1 2 3 4 5; do
     [ "${R_CLEAN[$i]:-0}" = 1 ] || continue
@@ -340,10 +335,11 @@ for i in 0 1 2 3 4 5; do
 done
 RECOMMEND=""
 runs=0
-while [ -n "$candidate" ] && [ "$runs" -lt 2 ]; do
+while [ -n "$candidate" ] && [ "$runs" -lt 3 ]; do
     run_candidate "$candidate" "$CONFIRM_MINUTES"
     runs=$((runs + 1))
     if [ "$LAST_CLEAN" = 1 ]; then RECOMMEND=$candidate; break; fi
+    [ "$runs" -lt 3 ] || break   # no search for a candidate that would not run
     next_candidate "$candidate"
     candidate=$NEXT
 done
