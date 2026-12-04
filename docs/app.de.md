@@ -45,7 +45,7 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
   <img src="assets/log-window.png" width="560" alt="Ereignis-Log mit Resync-Zeilen">
 
   Viele `resync`-Zeilen bedeuten gestörtes USB-Timing, siehe [Troubleshooting (englisch)](troubleshooting.md).
-- **Loopback-Test:** misst den Roundtrip über ein Kabel von Ausgang 7/8 auf Eingang 7/8 und bietet den Hardware-Anteil als gemeldete Latenz an. Nur ohne laufende Audio-App, das Testsignal ist hörbar.
+- **Loopback-Test:** misst den Roundtrip auf beiden Routen der Selftest-Verkabelung (Ausgang 1/2 auf Eingang 5/6 und Ausgang 3/4 auf Eingang 7/8, je 10 s) und bietet den mittleren Hardware-Anteil als gemeldete Latenz an. Nur ohne laufende Audio-App, das Testsignal ist hörbar.
 
 ### App
 

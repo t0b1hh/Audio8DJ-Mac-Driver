@@ -37,6 +37,25 @@ struct ConfigFileTest {
         let hw = ConfigFile.hwLatencyUs(fromLoopbackOutput: output)
         precondition(hw?.inUs == 1052 && hw?.outUs == 1052)
         precondition(ConfigFile.hwLatencyUs(fromLoopbackOutput: "garbage") == nil)
+        // The app measures two routes: the mean of those with a result.
+        let other = output.replacingOccurrences(of: "2.104 ms", with: "2.304 ms")
+        let both = ConfigFile.hwLatencyUs(fromLoopbackOutputs: [output, other])
+        precondition(both?.inUs == 1102 && both?.outUs == 1102)
+        precondition(ConfigFile.hwLatencyUs(fromLoopbackOutputs: ["garbage", other])?.inUs == 1152)
+        precondition(ConfigFile.hwLatencyUs(fromLoopbackOutputs: ["garbage", ""]) == nil)
+        // a8dj-benchmark's last lines: the recommendation spelled out as custom values.
+        let benchmark = "Recommended: custom, low + in_nbuf=6 (8.3 ms at buffer 32)\nrecommend: low in_nbuf=6\nreport: /x.md\n"
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: benchmark) == ["uframes": 8, "nbuf": 4, "in_nbuf": 6])
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: mid\n") == ["uframes": 16, "nbuf": 3])
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: low nbuf=5\n") == ["uframes": 8, "nbuf": 5])
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: fast\n")
+                     == ["uframes": 8, "nbuf": 3, "in_margin_us": 500])
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "Recommended: none confirmed: …\nreport: /x.md\n") == nil)
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: turbo\n") == nil, "unknown preset")
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: low foo=1\n") == nil, "unknown key")
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: low hw_latency_in_us=5\n") == nil,
+                     "not a latency setting")
+        precondition(ConfigFile.recommendation(fromBenchmarkOutput: "recommend: low nbuf=x\n") == nil)
         // Per-device names: read and written by serial number, other lines kept.
         let names = "name=Studio\nname.SN-A = Live \nname.SN-B=Other\n# name.SN-A=Old\n"
         precondition(ConfigFile.name(for: "SN-A", in: names) == "Live")

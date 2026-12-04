@@ -45,7 +45,7 @@ When another program holds the device, the menu names it ([details](troubleshoot
   <img src="assets/log-window.png" width="560" alt="Event log with resync lines">
 
   Many `resync` lines mean the USB timing is disturbed; see [Troubleshooting](troubleshooting.md).
-- **Loopback test:** measures the round trip with a cable from output 7/8 to input 7/8, then offers the hardware part as reported latency. Only without a running audio app; the test signal is audible.
+- **Loopback test:** measures the round trip on both routes of the self-test cabling (output 1/2 to input 5/6 and output 3/4 to input 7/8, 10 s each), then offers the mean hardware part as reported latency. Only without a running audio app; the test signal is audible.
 
 ### App
 

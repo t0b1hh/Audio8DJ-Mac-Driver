@@ -65,7 +65,7 @@ Channels are 1-based; the pair `n`, `n+1` is used. Example for a cable from outp
 a8dj-loopback --out 1 --in 5 --seconds 20
 ```
 
-The line "round trip as seen by apps" is what a DAW waits. The settings window runs the same test on 7/8 and can adopt the hardware part as reported latency.
+The line "round trip as seen by apps" is what a DAW waits. The settings window runs the same test on 1/2 -> 5/6 and 3/4 -> 7/8 and can adopt the mean of the hardware part as reported latency.
 
 ## Latency profiles
 

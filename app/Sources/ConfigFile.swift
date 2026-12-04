@@ -177,6 +177,27 @@ enum ConfigFile {
         try renderName(name, for: serial, preserving: original).write(toFile: path, atomically: true, encoding: .utf8)
     }
 
+    /// The latency keys a benchmark recommendation may set (a8dj-ctl latency overrides).
+    static let tuningKeys = ["uframes", "nbuf", "in_nbuf", "in_margin_us", "out_margin_us"]
+
+    /// The `recommend: low in_nbuf=6` line of a8dj-benchmark, spelled out as
+    /// custom values: the preset's keys (``profile(_:)``) plus the overrides.
+    ///
+    /// - Parameter output: Complete output of an a8dj-benchmark run.
+    /// - Returns: The values, or `nil` without a recommendation or with an
+    ///   unknown preset, key or non-integer value.
+    static func recommendation(fromBenchmarkOutput output: String) -> [String: Int]? {
+        guard let line = output.split(separator: "\n").last(where: { $0.hasPrefix("recommend: ") }) else { return nil }
+        let words = line.dropFirst("recommend: ".count).split(separator: " ")
+        guard let preset = words.first, var values = profile(String(preset)) else { return nil }
+        for word in words.dropFirst() {
+            let parts = word.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, tuningKeys.contains(parts[0]), let value = Int(parts[1]), value >= 0 else { return nil }
+            values[parts[0]] = value
+        }
+        return values
+    }
+
     /// The converter/FIFO part of a8dj-loopback's round trip ("hardware path ... = X ms"),
     /// split evenly between input and output since one cable cannot tell them apart.
     ///
@@ -191,5 +212,17 @@ enum ConfigFile {
             return (half, half)
         }
         return nil
+    }
+
+    /// ``hwLatencyUs(fromLoopbackOutput:)`` over several routes: the mean of
+    /// the runs with a result.
+    ///
+    /// - Parameter outputs: Output of one a8dj-loopback run per route.
+    /// - Returns: The mean per direction, or `nil` if no run has a result.
+    static func hwLatencyUs(fromLoopbackOutputs outputs: [String]) -> (inUs: Int, outUs: Int)? {
+        let found = outputs.compactMap { hwLatencyUs(fromLoopbackOutput: $0) }
+        guard !found.isEmpty else { return nil }
+        let mean = { (values: [Int]) in Int((Double(values.reduce(0, +)) / Double(values.count)).rounded()) }
+        return (mean(found.map(\.inUs)), mean(found.map(\.outUs)))
     }
 }
