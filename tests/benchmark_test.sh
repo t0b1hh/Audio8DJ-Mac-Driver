@@ -10,43 +10,64 @@ dir=$(mktemp -d "${TMPDIR:-/tmp}/a8dj-benchmark.XXXXXX")
 trap 'rm -rf "$dir"' EXIT
 mkdir "$dir/bin" "$dir/reports"
 
-# Fake a8dj-ctl: "latency" writes the config and remembers the setting.
-cat >"$dir/bin/ctl" <<EOF
+export FAKE="$dir"
+
+# Fake a8dj-ctl: "latency" writes the config; like the driver's 250 ms tick,
+# the new setting applies only on the third ctl call afterwards (never with STUCK).
+# status reports the applied geometry.
+cat >"$dir/bin/ctl" <<'EOF'
 #!/bin/bash
-case "\$1" in
-status) printf 'connected       1\nforeignClients  %s\nresyncsIn       0\nresyncsOut      0\nstreaming       0\n' "\${FOREIGN:-}" ;;
+values() {
+    case "$1" in
+    fast) echo "8 3 3" ;; low) echo "8 4 4" ;; "low in_nbuf=6") echo "8 4 6" ;;
+    "low nbuf=5") echo "8 5 5" ;; mid) echo "16 3 3" ;; *) echo "16 4 4" ;;
+    esac
+}
+if [ -f "$FAKE/pending" ] && [ -z "${STUCK:-}" ]; then
+    ticks=$(( $(cat "$FAKE/ticks") + 1 ))
+    echo "$ticks" >"$FAKE/ticks"
+    [ "$ticks" -ge 3 ] && mv "$FAKE/pending" "$FAKE/applied"
+fi
+case "$1" in
+status)
+    set -- $(values "$(cat "$FAKE/applied" 2>/dev/null || echo low)")
+    printf 'connected       1\nforeignClients  %s\ninNbuf          %s\nnbuf            %s\nresyncsIn       0\nresyncsOut      0\nstreaming       0\nuframes         %s\n' \
+        "${FOREIGN:-}" "$3" "$2" "$1" ;;
 get) printf 'lock            0\nmode            0\n' ;;
-latency) shift; echo "latency \$*" >"\$A8DJ_CONF"; echo "\$*" >"$dir/setting" ;;
+latency) shift; echo "latency $*" >"$A8DJ_CONF"; echo "$*" >"$FAKE/pending"; echo 0 >"$FAKE/ticks" ;;
 esac
 EOF
 
-# Fake a8dj-loopback: round trip per setting; settings listed in DIRTY (search)
-# or CONFIRM_DIRTY (runs of 1 s or more) get disturbed blocks and a requeue failure.
-cat >"$dir/bin/loopback" <<EOF
+# Fake a8dj-loopback: measures the applied setting. Round trip per setting;
+# settings listed in DIRTY (search) or CONFIRM_DIRTY (runs of 1 s or more) get
+# disturbed blocks and a requeue failure.
+cat >"$dir/bin/loopback" <<'EOF'
 #!/bin/bash
-setting=\$(cat "$dir/setting")
-echo "\$setting|\$*" >>"$dir/calls"
-while [ \$# -gt 0 ]; do [ "\$1" = --seconds ] && seconds=\$2; shift 2; done
-case "\$setting" in
-fast) rt=8.20 ;; low|"low in_nbuf=6") rt=9.65 ;; "low nbuf=5") rt=10.65 ;; mid) rt=13.65 ;; *) rt=17.00 ;;
+setting=$(cat "$FAKE/applied" 2>/dev/null || echo low)
+echo "$setting|$*" >>"$FAKE/calls"
+while [ $# -gt 0 ]; do [ "$1" = --seconds ] && seconds=$2; shift 2; done
+case "$setting" in
+fast) rt=8.20; geo="8 3 3" ;; low) rt=9.65; geo="8 4 4" ;; "low in_nbuf=6") rt=9.65; geo="8 4 6" ;;
+"low nbuf=5") rt=10.65; geo="8 5 5" ;; mid) rt=13.65; geo="16 3 3" ;; *) rt=17.00; geo="16 4 4" ;;
 esac
-list=\${DIRTY:-}
-awk -v s="\$seconds" 'BEGIN { exit !(s >= 1) }' && list=\${CONFIRM_DIRTY:-}
+set -- $geo
+list=${DIRTY:-}
+awk -v s="$seconds" 'BEGIN { exit !(s >= 1) }' && list=${CONFIRM_DIRTY:-}
 disturbed=0
-echo "=== 2026-12-03 10:00:00 start 48000 Hz  uframes=8 nbuf=4 in_nbuf=4  lead=96 frames  safety in=8 out=8 ===" >>"\$A8DJ_EVENT_LOG"
-if [[ "\$list" == *"|\$setting|"* ]]; then
+echo "=== 2026-12-03 10:00:00 start 48000 Hz  uframes=$1 nbuf=$2 in_nbuf=$3  lead=96 frames  safety in=8 out=8 ===" >>"$A8DJ_EVENT_LOG"
+if [[ "$list" == *"|$setting|"* ]]; then
     disturbed=3
-    echo "[10:00:01 t=1.000s] resync IN: 2 ms past the planned frame  gap 1.250 ms  (IOReturn 0x0)" >>"\$A8DJ_EVENT_LOG"
-    echo "[10:00:01 t=1.000s] requeue failed OUT: no bus frame  (IOReturn 0x0)" >>"\$A8DJ_EVENT_LOG"
+    echo "[10:00:01 t=1.000s] resync IN: 2 ms past the planned frame  gap 1.250 ms  (IOReturn 0x0)" >>"$A8DJ_EVENT_LOG"
+    echo "[10:00:01 t=1.000s] requeue failed OUT: no bus frame  (IOReturn 0x0)" >>"$A8DJ_EVENT_LOG"
 fi
-[ -n "\${SLOW:-}" ] && sleep 5
+[ -n "${SLOW:-}" ] && sleep 5
 cat <<OUT
-input peak \${PEAK:--14.2} dBFS
+input peak ${PEAK:--14.2} dBFS
 latency:
-  round trip as seen by apps ~ 463 frames = \$rt ms
+  round trip as seen by apps ~ 463 frames = $rt ms
 IO cycles 900  time jumps 0  CoreAudio overloads 0
 dropout check (997 Hz sine, 5.7 s, 1 ms blocks):
-  disturbed blocks: \$disturbed  max level change +0.0 dB  max phase change +0 deg  missing blocks 0
+  disturbed blocks: $disturbed  max level change +0.0 dB  max phase change +0 deg  missing blocks 0
 OUT
 EOF
 
@@ -69,7 +90,7 @@ grep -qx 'Recommended: fast (6.9 ms at buffer 32)' <<<"$out"
 grep -qx '    a8dj-ctl latency fast' <<<"$out"
 grep -qx 'recommend: fast' <<<"$out"
 grep -q '^| low | 0.01 min | 9.65 ms | 8.3 ms | 0 | 0 | – | 0 | 0 |$' <<<"$out"
-grep -qx -- '- mid, 0.01 min: driver ran uframes=8 nbuf=4 in_nbuf=4, expected uframes=16 nbuf=3 in_nbuf=3' <<<"$out"
+! grep -q 'Effective values differ' <<<"$out"
 report=$(sed -n 's/^report: //p' <<<"$out")
 [ -f "$report" ] && cmp -s "$report" "$dir/clipboard"
 grep -q 'Report copied to the clipboard' <<<"$out"
@@ -133,6 +154,12 @@ grep -q 'about 6-12 min' <<<"$help" && grep -q 'about 3.5-6 h' <<<"$help"
 status=0; run --mode slow >/dev/null 2>&1 || status=$?
 [ "$status" = 2 ]
 cmp -s "$A8DJ_CONF" "$dir/before"
+
+# The driver never applies the setting: stop instead of measuring the old one.
+status=0; out=$(STUCK=1 run) || status=$?
+[ "$status" = 1 ] && grep -q 'the driver did not apply low within 5 s' <<<"$out"
+cmp -s "$A8DJ_CONF" "$dir/before"
+rm -f "$dir/pending" "$dir/applied"
 
 # Preconditions stop before anything is changed.
 status=0; out=$(FOREIGN="Google Chrome" run) || status=$?

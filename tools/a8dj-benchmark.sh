@@ -169,6 +169,19 @@ measure() {
         exit 1
     fi
     wait_idle
+    # The driver reads the config on its 250 ms tick and only while no stream
+    # runs: wait until it reports the new values, else the run measures the old.
+    local want applied
+    want=$(expected "$1")
+    for _ in $(seq 50); do
+        applied=$("$CTL" status | awk '$1 == "uframes" { u = $2 } $1 == "nbuf" { n = $2 } $1 == "inNbuf" { i = $2 } END { print u, n, i }')
+        [ "$applied" = "$want" ] && break
+        sleep 0.1
+    done
+    if [ "$applied" != "$want" ]; then
+        echo "the driver did not apply $1 within 5 s (reports uframes nbuf in_nbuf = $applied, expected $want)"
+        exit 1
+    fi
     local log
     log=$(mktemp "${TMPDIR:-/tmp}/a8dj-benchmark.XXXXXX")
     if ! run_loopback "$4" "$5" "$2" "$3" "$6" "$log"; then
