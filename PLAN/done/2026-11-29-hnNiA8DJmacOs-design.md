@@ -1,6 +1,8 @@
 # hnNiA8DJmacOs – Design
 
-Stand: 2026-11-29 · Status: Entwurf, wartet auf Freigabe
+> Abgeschlossen 2026-12-04. Offene Reste stehen in [`backlog.md`](../backlog.md) (#5–#9).
+
+Stand: 2026-11-29 · Status: ⏳ umgesetzt in 0.2.0–0.3.1, Fragen am Gerät teils offen
 
 ## Zweck und Warum
 
@@ -19,12 +21,12 @@ Wir kombinieren das Beste aus beiden.
 
 ## Ziele
 
-1. **Möglichst kurze Latenz für den Live-Act.** Standardprofil ist `fast` (1 ms × 3 Transfers, gemessen ~6–6,7 ms Roundtrip).
-2. **8 Ein- und 8 Ausgänge** bei 44,1, 48, 88,2 und 96 kHz, 24 Bit auf USB-Seite.
-3. **MIDI In/Out unabhängig von Audio.** MIDI läuft, sobald das Gerät angesteckt ist, auch wenn keine App Audio streamt.
-4. **Eingangswahl** (TC Vinyl, TC CD/Line, Phono) aus der Software, jeder Hardware-Wert einzeln stellbar.
-5. **Menüleisten-App** mit zwei Ebenen. Das Menü zeigt Status und Eingangswahl. Ein Einstellungsfenster enthält alle Einzelwerte.
-6. **Universal Binary** (arm64 + x86_64), Mindestversion macOS 11.0.
+1. ✅ **Möglichst kurze Latenz für den Live-Act.** (Standard heute `low`, siehe Benchmark-Plan) Standardprofil ist `fast` (1 ms × 3 Transfers, gemessen ~6–6,7 ms Roundtrip).
+2. ✅ **8 Ein- und 8 Ausgänge** bei 44,1, 48, 88,2 und 96 kHz, 24 Bit auf USB-Seite.
+3. ✅ **MIDI In/Out unabhängig von Audio.** MIDI läuft, sobald das Gerät angesteckt ist, auch wenn keine App Audio streamt.
+4. ✅ **Eingangswahl** (TC Vinyl, TC CD/Line, Phono) aus der Software, jeder Hardware-Wert einzeln stellbar.
+5. ✅ **Menüleisten-App** mit zwei Ebenen. Das Menü zeigt Status und Eingangswahl. Ein Einstellungsfenster enthält alle Einzelwerte.
+6. ✅ **Universal Binary** (arm64 + x86_64), Mindestversion macOS 11.0.
 
 ## Nicht-Ziele
 
@@ -78,25 +80,25 @@ Ausnahmen, die beim Bestehenden bleiben:
 
 Übernommen werden der HAL (`plugin/Audio8DJ.c`), die USB-Engine (`plugin/usb_engine.c`) mit DLL-Clock, Resync-Logik und Firmware-Upload, die MIDI-Parser und -Queues, der MIDI-Agent `tools/a8dj-midid.c`, das Loopback-Messtool `tools/a8dj-loopback.c`, die Offline-Tests (`tests/`), das Packaging (pkg/zip) und das Latenz-Skript `scripts/set-latency.sh`.
 
-### Änderung 1 – Big Sur
+### ✅ Änderung 1 – Big Sur
 
 - Die Mindestversion geht von `12.0` auf `11.0`, in `plugin/build.sh`, `scripts/build.sh` und `tests/`.
 - `kIOMainPortDefault` (ab macOS 12) wird durch `MACH_PORT_NULL` ersetzt, an zwei Stellen in `usb_engine.c`.
 - **Bereits geprüft:** Mit dieser Änderung baut die Kopie mit `-Werror=unguarded-availability-new` fehlerfrei als Universal-Binary mit `minos 11.0`. Die Tools bauen ohne Änderung. Getestet ist nur das Kompilieren, nicht die Laufzeit auf Big Sur.
 
-### Änderung 2 – Standard-Latenzprofil `fast`
+### ✅ Änderung 2 – Standard-Latenzprofil `fast` (später `low`)
 
 - Ohne Config-Datei startet der Treiber mit `fast` statt `safe`.
 - Ein Rückfall auf `safe` bleibt per App oder Skript möglich.
 
-### Änderung 3 – MIDI unabhängig von Audio
+### ✅ Änderung 3 – MIDI unabhängig von Audio
 
 - **Heute:** Der MIDI-Empfang hängt an `g.running` (`usb_engine.c:793` und folgende). Beim Stoppen des Streams wird das USB-Interface mitsamt EP1 geschlossen.
 - **Neu:** Das USB-Interface und der EP1-Bulk-In-Read (MIDI und Steuerantworten) bleiben offen, **solange das Gerät angesteckt ist** und die Firmware geladen ist. Nur die isochronen Audio-Pipes starten und stoppen mit den Apps.
 - **Vorbild:** Der Linux-Treiber `snd-usb-caiaq` startet die EP1-IN-URB beim Probe, unabhängig vom PCM-Start.
 - Der MIDI-Agent und die virtuellen Ports bleiben wie bei sawada.
 
-### Änderung 4 – Gerätesteuerung (Eingänge)
+### ✅ Änderung 4 – Gerätesteuerung (Eingänge)
 
 Die Steuerbytes stammen aus Linux `snd-usb-caiaq` (`control.c`, `device.c`) und decken sich mit OpenA8DJ. Gesendet wird `EP1_CMD_WRITE_IO` mit dem vollständigen 6-Byte-Zustand. Gelesen wird `EP1_CMD_READ_IO`, die Antwort ist derselbe Zustand.
 
@@ -118,7 +120,7 @@ Ablauf:
 - **Der zuletzt bekannte Zustand gewinnt (Entscheidung des Nutzers):** Wird der Zustand per App gesetzt oder am Gerät umgeschaltet, sobald der Treiber das mitbekommt, speichert der Treiber ihn. Beim nächsten Anstecken setzt er ihn wieder, auch nach einem Neustart von `coreaudiod` oder des Rechners. Handbedienung wird also nie still überschrieben. Ausnahme: Erkennt der Treiber Schalteränderungen nicht (siehe „Am Gerät zu klären“, Punkt 2) und gibt es kein Polling, kann er die letzte Handbedienung nicht kennen. Dann übernimmt er beim Anstecken den Gerätezustand und erzwingt nichts.
 - Speicherort des Zustands: Entscheidung des Builders, zum Beispiel neben `audio8dj.conf`.
 
-### Änderung 5 – Status-Properties
+### ✅ Änderung 5 – Status-Properties
 
 Nur lesbar:
 
@@ -130,7 +132,7 @@ Nur lesbar:
 
 Die Werte stammen aus den Zählern, die sawadas Engine bereits führt. Die Statusdatei `/tmp/a8dj-status.txt` und das Event-Log `/tmp/a8dj-events.log` bleiben für die Diagnose.
 
-### Änderung 6 – Menüleisten-App
+### ✅ Änderung 6 – Menüleisten-App
 
 Swift + AppKit (`NSStatusItem`), Universal, ab macOS 11. SwiftUI `MenuBarExtra` scheidet aus, weil es macOS 13 voraussetzt.
 
@@ -161,7 +163,7 @@ Einstellungsfenster
 - Start beim Login ist optional, über LaunchAgent oder Login Item.
 - Die Felder für Latenz-Einzelwerte richten sich nach den Keys, die sawadas Treiber liest (`nbuf`, Transfergröße, `in_nbuf`, `in_margin_us`, `out_margin_us`, `hw_latency_in_us`, `hw_latency_out_us`). Kein Feld ohne Gegenstück im Treiber.
 
-### Änderung 7 – Identität und Installer
+### ✅ Änderung 7 – Identität und Installer
 
 - **Eigener Name (Entscheidung des Nutzers).** Er gilt durchgängig, also auch für Core-Audio-Name, UID und MIDI-Ports, damit es keine Verwechslung mit sawada oder OpenA8DJ gibt:
   - Audio-Gerät `hn Audio 8 DJ`, UID `hnAudio8DJ:0`
@@ -182,12 +184,12 @@ Einstellungsfenster
 
 ## Am Gerät zu klären (erste Schritte der Umsetzung)
 
-1. Gilt der Eingangsmodus (Byte 0) für A und B gemeinsam oder lassen sie sich getrennt schalten? Traktor zeigt zwei Menüs, Linux kennt nur ein Byte. Falls getrennt möglich, bekommen A und B je eine eigene Auswahl.
-2. Meldet das Gerät eine Änderung am Hardware-Schalter von selbst (unsolicited `READ_IO`, eventuell erst nach `EP1_CMD_AUTO_MSG`)? Falls nicht, liest der Treiber den Zustand im Leerlauf alle ~500 ms per `READ_IO` nach.
-3. Knackt oder bricht ein Moduswechsel während des Streamings ab? Falls ja, warnt die App vor dem Umschalten.
-4. Ist die Phono-Gain-Stufe aus dem NI Settings Tool über Byte 1, 2 oder 4 steuerbar? Nur wenn ja, bekommt sie einen Regler.
-5. Hat EP1 dauerhaft offen Nebenwirkungen auf Sleep/Wake oder den Stromverbrauch?
-6. Läuft alles zur Laufzeit auf Big Sur (Intel) und dem aktuellen macOS (M3)? Samplerates, `fast`-Profil mit Loopback-Messung, MIDI ohne Audio, Hot-Plug.
+1. 🟡 Gilt der Eingangsmodus (Byte 0) für A und B gemeinsam oder lassen sie sich getrennt schalten? Traktor zeigt zwei Menüs, Linux kennt nur ein Byte. Falls getrennt möglich, bekommen A und B je eine eigene Auswahl.
+2. ✅ Meldet das Gerät eine Änderung am Hardware-Schalter von selbst (unsolicited `READ_IO`, eventuell erst nach `EP1_CMD_AUTO_MSG`)? Falls nicht, liest der Treiber den Zustand im Leerlauf alle ~500 ms per `READ_IO` nach.
+3. 🟡 Knackt oder bricht ein Moduswechsel während des Streamings ab? Falls ja, warnt die App vor dem Umschalten.
+4. 🟡 Ist die Phono-Gain-Stufe aus dem NI Settings Tool über Byte 1, 2 oder 4 steuerbar? Nur wenn ja, bekommt sie einen Regler.
+5. 🟡 Hat EP1 dauerhaft offen Nebenwirkungen auf Sleep/Wake oder den Stromverbrauch?
+6. ⏳ Läuft alles zur Laufzeit auf Big Sur (Intel) und dem aktuellen macOS (M3)? Samplerates, `fast`-Profil mit Loopback-Messung, MIDI ohne Audio, Hot-Plug.
 
 ## Dem Builder überlassen
 

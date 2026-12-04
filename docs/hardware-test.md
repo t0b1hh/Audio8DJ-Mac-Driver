@@ -2,7 +2,7 @@
 
 [Deutsch](hardware-test.de.md)
 
-This protocol answers the open device questions from the design (`PLAN/…-design.md`, section "Am Gerät zu klären") and checks the new features. Each step has a command and the expected result. Please fill in the results table below and report back.
+This protocol answers the open device questions (`PLAN/backlog.md`, #6–#9) and checks the new features. Each step has a command and the expected result. Please fill in the results table below and report back.
 
 ## Preparation
 

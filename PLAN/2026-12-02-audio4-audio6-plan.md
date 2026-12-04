@@ -1,6 +1,6 @@
 # Plan: Audio 4 DJ, Traktor Audio 6 / 10 und Komplete Audio 6 MK1
 
-Stand: 2026-12-02, Branch `main` (0.3.0). Entwurf, nichts umgesetzt. Baut auf `2026-12-02-multi-device-plan.md` auf: gemischte Geräte laufen parallel, also zum Beispiel ein Audio 8 DJ und ein Audio 4 DJ gleichzeitig. Umsetzung per TDD wie bei den anderen Plänen, ein Commit pro Schritt.
+🟡 Stand: 2026-12-02, Branch `main` (0.3.0). Entwurf, nichts umgesetzt. Baut auf `2026-12-02-multi-device-plan.md` auf: gemischte Geräte laufen parallel, also zum Beispiel ein Audio 8 DJ und ein Audio 4 DJ gleichzeitig. Umsetzung per TDD wie bei den anderen Plänen, ein Commit pro Schritt.
 
 **Es gibt kein Testgerät.** Beide Modelle werden nur nach den Linux-Quellen gebaut und mit Fake-Geräten getestet. Bis jemand mit echter Hardware testet, gilt die Unterstützung als „experimentell, ungetestet“ und steht auch so in README und App.
 
@@ -66,7 +66,7 @@ Noch nicht abgesegnet; vor Beginn der Umsetzung klären.
 
 Voraussetzung: Phasen 1 bis 3 des Multi-Device-Plans (Engine als Instanz, mehrere Geräte im USB-Teil, Slots in CoreAudio).
 
-### Phase A: Modelltabelle
+### 🟡 Phase A: Modelltabelle
 
 1. **Modelle** (`plugin/usb_engine.c`): eine statische Tabelle statt `PID_RUN` / `BCD_UPLOADED`:
    ```c
@@ -83,7 +83,7 @@ Voraussetzung: Phasen 1 bis 3 des Multi-Device-Plans (Engine als Instanz, mehrer
 2. **Firmware nur für das A8DJ**: `PrepThread` lädt nur Geräte hoch, deren Modell `readyBcd != 0` hat.
    Test: ein A4DJ löst nie einen Upload aus.
 
-### Phase B: Kanalzahl und Paketformat
+### 🟡 Phase B: Kanalzahl und Paketformat
 
 3. **`GET_DEVICE_INFO` auswerten** (`Handshake`): `num_analog_audio_in/out`, `num_digital_audio_in/out`, `num_midi_in/out` und `data_alignment` in die Engine übernehmen (Layout wie `struct caiaq_device_spec` in Linux `device.h`). Beim A8DJ müssen 8/8 und der heute fest kodierte Mode herauskommen, sonst Abbruch mit Log.
    Test: Fake-Antworten für A8DJ und A4DJ; eine zu kurze Antwort wird abgelehnt.
@@ -92,7 +92,7 @@ Voraussetzung: Phasen 1 bis 3 des Multi-Device-Plans (Engine als Instanz, mehrer
 5. **Codecs nach `data_alignment`**: der heutige Codec wird zu „Mode 3“. Mode 0 und 2 kommen dazu, Vorlage ist das Verhalten von `read_in_urb_mode0/2` und `fill_out_urb_mode_0` in Linux `audio.c` (nur als Protokollwissen, kein Code übernommen, wie beim Control-Layout). Welcher Mode beim A4DJ nötig ist, zeigt erst das Gerät. Deshalb alle drei, mit Tests auf Byte-Ebene.
    Test: für jeden Mode Round-Trip Encode → Decode mit bekannten Samples, Vorzeichen bei 24 Bit, Kanalreihenfolge.
 
-### Phase C: Controls des A4DJ
+### 🟡 Phase C: Controls des A4DJ
 
 6. **Nur Modus, ohne Zurücklesen** (`plugin/device_link_inc.h`, `a8dj_control.h`):
    - `A8DJ_UsbControlSet` lehnt Felder ab, die das Modell nicht hat. Beim A4DJ wird nur Byte 0 geschrieben. Die übrigen Bytes bleiben so, wie Linux sie schickt (der A4DJ bekommt dort `WRITE_IO` mit dem ganzen gecachten State, also Nullen außer Byte 0). Beim A8DJ ändert sich nichts.
@@ -101,7 +101,7 @@ Voraussetzung: Phasen 1 bis 3 des Multi-Device-Plans (Engine als Instanz, mehrer
    Test: Ein A4DJ akzeptiert den Modus und lehnt Lift und Lock ab; nach dem Anstecken wird der gemerkte Modus geschrieben; beim A8DJ sind die Bytes unverändert.
 7. **`hnCT` meldet, was es gibt**: Das Dictionary bekommt `model` und `controls` (zum Beispiel `["mode"]`). App und CLI blenden aus, was fehlt.
 
-### Phase D: Traktor Audio 6 / 10 und Komplete Audio 6 MK1
+### 🟡 Phase D: Traktor Audio 6 / 10 und Komplete Audio 6 MK1
 
 Eine kleine Tabelle `{ bootPid, runPid, name, thruChannels }` mit Traktor Audio 6 (`1010`/`1011`, 2), Traktor Audio 10 (`1020`/`1021`, 4) und Komplete Audio 6 MK1 (`1000`/`1001`, 0). Alles Weitere ist für alle drei gleich.
 
@@ -111,7 +111,7 @@ Eine kleine Tabelle `{ bootPid, runPid, name, thruChannels }` mit Traktor Audio 
    Test: Fake-Gerät `1011`; Setzen von `phonoB` schickt `bRequest 0x02, wValue 1, wIndex 0x05`. Fake-Gerät `1021`; `thruD` schickt `bRequest 0x01, wIndex 0x09`. Ein Komplete Audio 6 MK1 erscheint nicht in `hnTA`.
 10. **Gemerkte Schalter**: Pro Seriennummer in der State-Datei, beim Wiederauftauchen einmal schreiben, wie beim A8DJ.
 
-### Phase E: CLI und App
+### 🟡 Phase E: CLI und App
 
 11. **CLI** (`tools/a8dj-ctl.c`): `list` zeigt Modell und Kanalzahl. `set` lehnt Controls ab, die das gewählte Gerät nicht hat, mit einer klaren Meldung. Für Traktor Audio 6 / 10: `a8dj-ctl -d <serial> set phonoA=1 thruB=0` geht an `hnTA`. Umgeschaltete Geräte der 2. Generation stehen in `list` mit dem Hinweis „class-compliant, Audio über macOS“.
 12. **App**: Die Geräteauswahl aus dem Multi-Device-Plan zeigt das Modell. Das Settings-Fenster blendet Ground Lift und Lock beim A4DJ aus und zeigt beim Traktor Audio 6 / 10 die Schalter (4 bzw. 8) statt des Modus. Der Komplete Audio 6 MK1 erscheint nur mit Status, ohne Einstellungen. Neben dem Modellnamen steht „experimentell“, solange es ungetestet ist.

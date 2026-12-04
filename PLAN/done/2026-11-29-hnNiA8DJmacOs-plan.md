@@ -1,6 +1,8 @@
 # hnNiA8DJmacOs Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Abgeschlossen 2026-12-04. Offene Reste stehen in [`backlog.md`](../backlog.md) (#5, #10–#12).
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- ✅`) syntax for tracking.
 
 **Goal:** Fork von sawadas Audio8DJ-Mac-Driver. MIDI läuft unabhängig von Audio, die Eingänge (TC Vinyl, CD/Line, Phono) sind per Software schaltbar, Standardprofil ist `fast`, die Mindestversion ist Big Sur (Universal). Dazu kommt eine Menüleisten-App.
 
@@ -8,7 +10,7 @@
 
 **Tech Stack:** C11, CoreAudio AudioServerPlugIn, IOKit IOUSBLib, CoreMIDI, Swift 5 + AppKit (ohne Xcode-Projekt, `swiftc`), bash und python3 für das Packaging.
 
-**Spec:** `PLAN/2026-11-29-hnNiA8DJmacOs-design.md`
+**Spec:** `PLAN/done/2026-11-29-hnNiA8DJmacOs-design.md`
 
 ## Global Constraints
 
@@ -36,29 +38,29 @@
 
 ---
 
-### Task 0: Fork anlegen
+### ✅ Task 0: Fork anlegen
 
 **Files:**
 - Create: `gitRepos/hnNiA8DJmacOs/` (Klon von `../../Audio8DJ-Mac-Driver`, `PLAN/` bleibt erhalten)
 
-- [ ] **Step 1:** `PLAN/` in den Scratchpad verschieben, dann `git clone /Users/tobias/hn-worx/Projekte/NI-Audio8DJ-Drivers/Audio8DJ-Mac-Driver gitRepos/hnNiA8DJmacOs`.
-- [ ] **Step 2:** `git remote rename origin local-sawada`, dann `git remote add upstream https://github.com/sawada256/Audio8DJ-Mac-Driver`. Danach den Branch `main` anlegen bzw. prüfen, dass er existiert.
-- [ ] **Step 3:** `PLAN/` zurückkopieren, dann `git add PLAN && git commit -m "docs: add design and implementation plan"`.
-- [ ] **Step 4:** `make test` ausführen. Erwartet: alle Tests PASS (Baseline).
+- ✅ **Step 1:** `PLAN/` in den Scratchpad verschieben, dann `git clone /Users/tobias/hn-worx/Projekte/NI-Audio8DJ-Drivers/Audio8DJ-Mac-Driver gitRepos/hnNiA8DJmacOs`.
+- ✅ **Step 2:** (heute nur `origin` = Fork `t0b1hh/Audio8DJ-Mac-Driver`) `git remote rename origin local-sawada`, dann `git remote add upstream https://github.com/sawada256/Audio8DJ-Mac-Driver`. Danach den Branch `main` anlegen bzw. prüfen, dass er existiert.
+- ✅ **Step 3:** `PLAN/` zurückkopieren, dann `git add PLAN && git commit -m "docs: add design and implementation plan"`.
+- ✅ **Step 4:** `make test` ausführen. Erwartet: alle Tests PASS (Baseline).
 
-### Task 1: Big Sur und Universal
+### ✅ Task 1: Big Sur und Universal
 
 **Files:**
 - Modify: `plugin/build.sh`, `scripts/build.sh`, `tests/Makefile`: `-mmacosx-version-min=11.0`, im Treiber-Build zusätzlich `-Werror=unguarded-availability-new`
 - Modify: `plugin/usb_engine.c:466,508`: `kIOMainPortDefault` wird zu `MACH_PORT_NULL`, mit Kommentar `// MACH_PORT_NULL == default main port; kIOMainPortDefault needs macOS 12`
 - Modify: `packaging/install.command`: Prüfung `major -lt 11`. Dieselbe Mindestversion (11.0) in der `Distribution.xml`-Erzeugung von `scripts/package.py`, falls dort vorhanden.
 
-- [ ] **Step 1:** Änderungen vornehmen.
-- [ ] **Step 2:** `make test && make build` ausführen. Erwartet: PASS, keine Warnungen zur Verfügbarkeit.
-- [ ] **Step 3:** `xcrun vtool -show-build build/Audio8DJ.driver/Contents/MacOS/Audio8DJ` ausführen. Erwartet: zweimal `minos 11.0`, `lipo -archs` zeigt `x86_64 arm64`.
-- [ ] **Step 4:** Commit `build: target macOS 11 Big Sur`.
+- ✅ **Step 1:** Änderungen vornehmen.
+- ✅ **Step 2:** `make test && make build` ausführen. Erwartet: PASS, keine Warnungen zur Verfügbarkeit.
+- ✅ **Step 3:** `xcrun vtool -show-build build/Audio8DJ.driver/Contents/MacOS/Audio8DJ` ausführen. Erwartet: zweimal `minos 11.0`, `lipo -archs` zeigt `x86_64 arm64`.
+- ✅ **Step 4:** Commit `build: target macOS 11 Big Sur`.
 
-### Task 2: Eigene Identität
+### ✅ Task 2: Eigene Identität
 
 **Files:**
 - Modify: `plugin/Audio8DJ.c:24-28`: UIDs und Name gemäß Global Constraints. Manufacturer bleibt `Native Instruments`.
@@ -75,12 +77,12 @@
 - Modify: `VERSION` wird `0.2.0`.
 - Test: `tests/lifecycle_test.c`, falls es Name oder UID prüft, auf die neuen Werte anpassen.
 
-- [ ] **Step 1:** Tests anpassen, die Namen oder Pfade prüfen (`tests/package_test.py`, `tests/lifecycle_test.c`), und `make test` ausführen. Erwartet: FAIL an den Namen.
-- [ ] **Step 2:** Umbenennung durchführen.
-- [ ] **Step 3:** `make release` ausführen. Erwartet: PASS, `dist/hnAudio8DJ-0.2.0*.pkg` und `.zip` existieren. `grep -rn "com.sawada" plugin tools packaging scripts` liefert nur noch den Legacy-Pfad `/Library/Preferences/com.sawada.audio8dj.conf` in `usb_engine.c`, der bewusst bleibt.
-- [ ] **Step 4:** Commit `feat: own identity hn Audio 8 DJ`.
+- ✅ **Step 1:** Tests anpassen, die Namen oder Pfade prüfen (`tests/package_test.py`, `tests/lifecycle_test.c`), und `make test` ausführen. Erwartet: FAIL an den Namen.
+- ✅ **Step 2:** Umbenennung durchführen.
+- ✅ **Step 3:** `make release` ausführen. Erwartet: PASS, `dist/hnAudio8DJ-0.2.0*.pkg` und `.zip` existieren. `grep -rn "com.sawada" plugin tools packaging scripts` liefert nur noch den Legacy-Pfad `/Library/Preferences/com.sawada.audio8dj.conf` in `usb_engine.c`, der bewusst bleibt.
+- ✅ **Step 4:** Commit `feat: own identity hn Audio 8 DJ`.
 
-### Task 3: Standardprofil `fast`
+### ✅ Task 3: Standardprofil `fast` (später auf `low` geändert, `a43409e`)
 
 **Files:**
 - Modify: `plugin/usb_engine.c` `LoadConfig()`: Defaults `ApplyProfile(8, 3); gInMarginUs = 500;` statt `16/4/-1`. Der Kommentarblock über `ApplyPreset` erwähnt den Default.
@@ -90,13 +92,13 @@
 **Interfaces:**
 - Produces: keine.
 
-- [ ] **Step 1: Failing test** `TestDefaultIsFast`: Config-Pfad zeigt auf nicht existierende Datei, `LoadConfig()`, dann `assert(gUframes == 8 && gNbuf == 3 && gInMarginUs == 500)`. Das Test-Harness ersetzt `fopen`, `stat` sieht echte Pfade. Deshalb im Test `kConfigPaths` über `#define A8DJ_CONFIG_PATHS` überschreibbar machen: in `usb_engine.c` `#ifndef A8DJ_CONFIG_PATHS` um das Array.
-- [ ] **Step 2:** `make -C tests usb_lifecycle_test && ./tests/usb_lifecycle_test` ausführen. Erwartet: FAIL.
-- [ ] **Step 3:** Defaults ändern.
-- [ ] **Step 4:** `make test` ausführen. Erwartet: PASS.
-- [ ] **Step 5:** Commit `feat: default to the fast latency profile`.
+- ✅ **Step 1: Failing test** `TestDefaultIsFast`: Config-Pfad zeigt auf nicht existierende Datei, `LoadConfig()`, dann `assert(gUframes == 8 && gNbuf == 3 && gInMarginUs == 500)`. Das Test-Harness ersetzt `fopen`, `stat` sieht echte Pfade. Deshalb im Test `kConfigPaths` über `#define A8DJ_CONFIG_PATHS` überschreibbar machen: in `usb_engine.c` `#ifndef A8DJ_CONFIG_PATHS` um das Array.
+- ✅ **Step 2:** `make -C tests usb_lifecycle_test && ./tests/usb_lifecycle_test` ausführen. Erwartet: FAIL.
+- ✅ **Step 3:** Defaults ändern.
+- ✅ **Step 4:** `make test` ausführen. Erwartet: PASS.
+- ✅ **Step 5:** Commit `feat: default to the fast latency profile`.
 
-### Task 4: Steuerzustand (rein, ohne USB)
+### ✅ Task 4: Steuerzustand (rein, ohne USB)
 
 **Files:**
 - Create: `plugin/a8dj_control.h` (nur `static inline`, keine Abhängigkeiten außer `<stdint.h>`, `<stdbool.h>`, `<stdio.h>`, `<string.h>`)
@@ -120,18 +122,18 @@
   ```
 - Bit-Layout (Spec): mode = `raw[0]`, liftVinyl = `raw[3]` Bit 0, liftCdLine = Bit 1, liftPhono = Bit 2, lock = `raw[5]` Bit 0.
 
-- [ ] **Step 1: Failing tests** in `control_test.c`:
+- ✅ **Step 1: Failing tests** in `control_test.c`:
   - `raw={2,2,3,0x05,2,0x01}` wird dekodiert zu `mode==2, liftVinyl==1, liftCdLine==0, liftPhono==1, lock==1`.
   - `Encode({.mode=1,.liftCdLine=1}, base={0,9,9,0xF0,9,0xFE}, raw)` ergibt `raw=={1,2,3,0xF2,2,0xFE}`. Die oberen Bits in Byte 3 und 5 bleiben erhalten, die Bytes 1, 2 und 4 werden gesetzt.
   - `ForMode(c, PHONO)` ergibt `liftPhono=1, liftVinyl=0, liftCdLine=0`, `lock` bleibt unverändert.
   - `Valid` bei mode 3 ist false.
   - Format, dann Parse ergibt wieder dieselben Werte. `Parse("mode=9 ...")` ist false, `Parse("")` ist false.
-- [ ] **Step 2:** `make -C tests control_test` ausführen. Erwartet: FAIL (Header fehlt).
-- [ ] **Step 3:** Header implementieren.
-- [ ] **Step 4:** `make test` ausführen. Erwartet: PASS.
-- [ ] **Step 5:** Commit `feat: Audio 8 DJ control-state encoding (from snd-usb-caiaq)`.
+- ✅ **Step 2:** `make -C tests control_test` ausführen. Erwartet: FAIL (Header fehlt).
+- ✅ **Step 3:** Header implementieren.
+- ✅ **Step 4:** `make test` ausführen. Erwartet: PASS.
+- ✅ **Step 5:** Commit `feat: Audio 8 DJ control-state encoding (from snd-usb-caiaq)`.
 
-### Task 5: Device Link (MIDI ohne Audio) und Steuerbefehle
+### ✅ Task 5: Device Link (MIDI ohne Audio) und Steuerbefehle
 
 **Files:**
 - Create: `plugin/device_link_inc.h`, eingebunden am Ende von `plugin/usb_engine.c` (`#include "device_link_inc.h"`)
@@ -174,20 +176,20 @@
   - Kein Realtime-Thread-Policy.
 - `LinkOnReadIo(const uint8_t *p, size_t n)` läuft auf dem RT-Thread: nur `memcpy` der ersten 6 Bytes nach `ctlRaw`, `ctlKnown = 1`, `ctlGen++` bei Änderung. Kein I/O.
 
-- [ ] **Step 1: Failing tests** mit den vorhandenen Fakes (`FakeRead` und `FakeWrite`, `FakeWrite` speichert den letzten Puffer):
+- ✅ **Step 1: Failing tests** mit den vorhandenen Fakes (`FakeRead` und `FakeWrite`, `FakeWrite` speichert den letzten Puffer):
   - `TestMidiWithoutStreaming`: `g.running=0, g.linkUp=1`, `MidiRxPost()` liefert `reads==1`. `A8DJ_UsbMidiSend(note,3)==0`. `A8DJ_UsbMidiActive()==1`.
   - `TestReadIoDispatch`: `midiRx={4, 2,2,3,1,2,0}`, `MidiRxComplete(..., 7)`. Danach gilt: Der MIDI-Ring ist leer, `A8DJ_UsbControlGet` liefert mode 2 und liftVinyl 1, die Generation ist um 1 gestiegen. Dieselbe Meldung noch einmal ändert die Generation nicht.
   - `TestControlSetWrites`: `A8DJ_UsbControlSet({.mode=1,.liftCdLine=1})==0`, der letzte `WritePipeTO`-Puffer beginnt mit `{5,1,2,3,0x02,2,0x00}`. `A8DJ_UsbControlSet({.mode=5})==-1` schreibt nichts.
   - `TestControlRestore`: Der gespeicherte Zustand (Test-State-Pfad im Scratch-tmp) ist mode 0. Die erste `READ_IO`-Meldung mit mode 2 nach `LinkUp` löst genau einen `WRITE_IO` mit mode 0 aus. Ohne State-Datei gibt es keinen Write.
   - `TestLinkHandover`: `linkUp=1`, `A8DJ_UsbLinkDown()` mit Fake-Interface liefert `linkUp==0`, `g.intf==NULL`, MidiSend −1.
   - `TestLinkDownWithoutDevice`: `A8DJ_UsbLinkDown()` ohne Link kehrt sofort zurück, `A8DJ_UsbLinkUp()` ohne Gerät (FindDevice liefert NULL) ist ein No-op ohne Thread.
-- [ ] **Step 2:** `make -C tests usb_lifecycle_test && ./tests/usb_lifecycle_test` ausführen. Erwartet: FAIL.
-- [ ] **Step 3:** Implementieren wie oben.
-- [ ] **Step 4:** `make test` ausführen, außerdem `sh tests/sanitize.sh address` und `sh tests/sanitize.sh thread`. Erwartet: alles PASS, keine TSan-Reports in den neuen Tests.
-- [ ] **Step 5:** `clang --analyze -Iplugin plugin/Audio8DJ.c plugin/usb_engine.c plugin/midi.c` ausführen. Erwartet: keine neuen Befunde.
-- [ ] **Step 6:** Commit `feat: keep MIDI and device control alive without audio streaming`.
+- ✅ **Step 2:** `make -C tests usb_lifecycle_test && ./tests/usb_lifecycle_test` ausführen. Erwartet: FAIL.
+- ✅ **Step 3:** Implementieren wie oben.
+- ✅ **Step 4:** `make test` ausführen, außerdem `sh tests/sanitize.sh address` und `sh tests/sanitize.sh thread`. Erwartet: alles PASS, keine TSan-Reports in den neuen Tests.
+- ✅ **Step 5:** `clang --analyze -Iplugin plugin/Audio8DJ.c plugin/usb_engine.c plugin/midi.c` ausführen. Erwartet: keine neuen Befunde.
+- ✅ **Step 6:** Commit `feat: keep MIDI and device control alive without audio streaming`.
 
-### Task 6: Custom Properties für die App
+### ✅ Task 6: Custom Properties für die App
 
 **Files:**
 - Modify: `plugin/Audio8DJ.c`. Neue Selektoren am Device-Objekt (Scope Global, Element Main):
@@ -205,17 +207,17 @@
     - Enthält ein Set nur `mode`, wendet der Treiber `A8DJ_ControlForMode` an, also die Lift-Vorgabe. Enthält es `mode` und Lift-Keys, gelten die Lift-Keys explizit.
   - Status: `connected`, `streaming`, `midi` (CFBoolean); `rate`, `firmware`, `uframes`, `nbuf`, `inNbuf`, `inMarginUs`, `outMarginUs`, `hwLatencyInUs`, `hwLatencyOutUs`, `resyncsIn`, `resyncsOut`, `inStarve`, `outStarve`, `clockErrMaxUs`, `midiSendFails`, `midiLost` (CFNumber).
 
-- [ ] **Step 1: Failing tests** in `lifecycle_test.c`:
+- ✅ **Step 1: Failing tests** in `lifecycle_test.c`:
   - `TestControlPropertyRoundTrip`: Set `{mode:2}` führt beim Fake-`A8DJ_UsbControlSet` zu `mode==2, liftPhono==1`. Get liefert ein Dictionary mit `mode==2`.
   - `TestControlPropertyRejectsBadInput`: `{mode:7}`, `{mode:"x"}`, Nicht-Dictionary und falsche Größe liefern `kAudioHardwareIllegalOperationError` bzw. `kAudioHardwareBadPropertySizeError`. Der Fake-Set wird nie aufgerufen.
   - `TestStatusProperty`: Das Dictionary enthält alle Status-Keys. `IsPropertySettable` ist false.
   - `TestCustomPropertyInfoList`: zwei Einträge mit den Selektoren `'hnCT'` und `'hnST'`.
-- [ ] **Step 2:** `make -C tests lifecycle_test && ./tests/lifecycle_test` ausführen. Erwartet: FAIL.
-- [ ] **Step 3:** Implementieren.
-- [ ] **Step 4:** `make test` ausführen. Erwartet: PASS.
-- [ ] **Step 5:** Commit `feat: control and status custom properties`.
+- ✅ **Step 2:** `make -C tests lifecycle_test && ./tests/lifecycle_test` ausführen. Erwartet: FAIL.
+- ✅ **Step 3:** Implementieren.
+- ✅ **Step 4:** `make test` ausführen. Erwartet: PASS.
+- ✅ **Step 5:** Commit `feat: control and status custom properties`.
 
-### Task 7: CLI `a8dj-ctl` und Hardware-Testprotokoll
+### ⏳ Task 7: CLI `a8dj-ctl` und Hardware-Testprotokoll
 
 **Files:**
 - Create: `tools/a8dj-ctl.c` (CoreAudio, CoreFoundation). Unterbefehle:
@@ -239,14 +241,14 @@
   - Dafür kommt zusätzlich der Unterbefehl `raw` in `a8dj-ctl`. Er liest `known` und die Rohbytes aus dem Key `raw` (CFData), den Task 6 im Control-Dictionary nur lesbar ergänzt.
 - Test: Keiner automatisiert, weil der Befehl die Hardware braucht. `make build` muss das Tool ohne Warnungen bauen.
 
-- [ ] **Step 1:** Key `raw` (CFData, 6 Bytes, nur lesbar) im Control-Get ergänzen und `TestControlPropertyRoundTrip` um `raw` erweitern. Dann `make test`, erwartet: PASS.
-- [ ] **Step 2:** `a8dj-ctl` implementieren und in Build und Package eintragen.
-- [ ] **Step 3:** `make release` ausführen. Erwartet: PASS, `a8dj-ctl` ist im Payload.
-- [ ] **Step 4:** `docs/hardware-test.md` schreiben.
-- [ ] **Step 5:** Commit `feat: a8dj-ctl CLI and hardware test protocol`.
-- [ ] **Step 6 (Nutzer):** Protokoll durchführen und Ergebnisse zurückmelden. Die folgenden Tasks blockieren nicht darauf. Kann A/B getrennt geschaltet werden oder gibt es Phono-Gain-Bytes, wird das eine Folge-Task.
+- ✅ **Step 1:** Key `raw` (CFData, 6 Bytes, nur lesbar) im Control-Get ergänzen und `TestControlPropertyRoundTrip` um `raw` erweitern. Dann `make test`, erwartet: PASS.
+- ✅ **Step 2:** `a8dj-ctl` implementieren und in Build und Package eintragen.
+- ✅ **Step 3:** `make release` ausführen. Erwartet: PASS, `a8dj-ctl` ist im Payload.
+- ✅ **Step 4:** `docs/hardware-test.md` schreiben.
+- ✅ **Step 5:** Commit `feat: a8dj-ctl CLI and hardware test protocol`.
+- ⏳ **Step 6 (Nutzer):** Protokoll durchführen und Ergebnisse zurückmelden. Die folgenden Tasks blockieren nicht darauf. Kann A/B getrennt geschaltet werden oder gibt es Phono-Gain-Bytes, wird das eine Folge-Task.
 
-### Task 8: Menüleisten-App
+### ⏳ Task 8: Menüleisten-App
 
 **Files:**
 - Create: `app/Info.plist` (`CFBundleIdentifier de.hn-worx.a8dj.app`, `LSUIElement true`, `LSMinimumSystemVersion 11.0`, Name `hn Audio 8 DJ`)
@@ -282,19 +284,19 @@
 **Interfaces:**
 - Consumes: Property-Vertrag aus Task 6, Config-Keys aus `usb_engine.c` `ApplyKey`.
 
-- [ ] **Step 1: Failing test** `config_file_test.swift`:
+- ✅ **Step 1: Failing test** `config_file_test.swift`:
   - `parse("# c\nuframes=8\nfoo=1\npreset=low\n")` ergibt `preset=="low"`, `values["uframes"]==8`.
   - `render(LatencyConfig(preset:nil, values:["nbuf":3,"uframes":8]), preserving:"# c\nfoo=1\nnbuf=4\n")` enthält `# c`, `foo=1`, `nbuf=3`, `uframes=8`, und zwar genau einmal `nbuf`. Kein `preset=`, wenn `preset == nil` ist.
   - Mit `preset` ist die letzte nicht leere Zeile `preset=fast`.
   - `hwLatencyUs(fromLoopbackOutput:)` liefert für eine aus `a8dj-loopback.c` abgeleitete Beispielausgabe die erwarteten Werte und für Müll `nil`.
-- [ ] **Step 2:** `make -C tests config_file_test` ausführen. Erwartet: FAIL.
-- [ ] **Step 3:** `ConfigFile.swift` implementieren und die Tests auf PASS bringen.
-- [ ] **Step 4:** Restliche App-Dateien und Build-Skript implementieren.
-- [ ] **Step 5:** `make release` ausführen. Erwartet: PASS. `lipo -archs "build/hn Audio 8 DJ.app/Contents/MacOS/hn Audio 8 DJ"` liefert `x86_64 arm64`, `vtool` zeigt `minos 11.0`.
-- [ ] **Step 6:** Commit `feat: menu bar app`.
-- [ ] **Step 7 (Nutzer):** Die App am Gerät gegen die Spec-Skizze prüfen: Eingangswahl, Ground Lift, Sperre, Latenz speichern, Loopback, Icon-Zustände.
+- ✅ **Step 2:** `make -C tests config_file_test` ausführen. Erwartet: FAIL.
+- ✅ **Step 3:** `ConfigFile.swift` implementieren und die Tests auf PASS bringen.
+- ✅ **Step 4:** Restliche App-Dateien und Build-Skript implementieren.
+- ✅ **Step 5:** `make release` ausführen. Erwartet: PASS. `lipo -archs "build/hn Audio 8 DJ.app/Contents/MacOS/hn Audio 8 DJ"` liefert `x86_64 arm64`, `vtool` zeigt `minos 11.0`.
+- ✅ **Step 6:** Commit `feat: menu bar app`.
+- ⏳ **Step 7 (Nutzer):** Die App am Gerät gegen die Spec-Skizze prüfen: Eingangswahl, Ground Lift, Sperre, Latenz speichern, Loopback, Icon-Zustände.
 
-### Task 9: Installer-Konflikte, Doku, Lizenz
+### ⏳ Task 9: Installer-Konflikte, Doku, Lizenz
 
 **Files:**
 - Modify: `packaging/manage.sh` `prepare()`:
@@ -315,9 +317,9 @@
 - Modify: `THIRD_PARTY_NOTICES.md`: Ergänzung um OpenA8DJ (MIT, nur Erkenntnisse und Profilwerte, kein Code) und Linux caiaq (GPL, nur Protokollwerte, kein Code). Der bestehende Text bleibt.
 - Modify: `CHANGELOG.md`: Eintrag `0.2.0`.
 
-- [ ] **Step 1: Failing test** `tests/conflict_test.sh` anlegen und in `make test` einhängen. Ausführen, erwartet: FAIL.
-- [ ] **Step 2:** `remove_conflicts` und `ROOT`-Präfix implementieren, `install.command`-Prompt, `Distribution.xml`.
-- [ ] **Step 3:** `make release` ausführen. Erwartet: PASS.
-- [ ] **Step 4:** Doku und Lizenzdateien schreiben.
-- [ ] **Step 5:** Commit `feat: remove conflicting Audio 8 DJ drivers on install; docs 0.2.0`.
-- [ ] **Step 6 (Nutzer):** pkg auf einem Mac mit installiertem sawada- oder OpenA8DJ-Treiber installieren. Danach ist nur `hn Audio 8 DJ` in Audio-MIDI-Setup sichtbar.
+- ✅ **Step 1: Failing test** `tests/conflict_test.sh` anlegen und in `make test` einhängen. Ausführen, erwartet: FAIL.
+- ✅ **Step 2:** `remove_conflicts` und `ROOT`-Präfix implementieren, `install.command`-Prompt, `Distribution.xml`.
+- ✅ **Step 3:** `make release` ausführen. Erwartet: PASS.
+- ✅ **Step 4:** Doku und Lizenzdateien schreiben.
+- ✅ **Step 5:** Commit `feat: remove conflicting Audio 8 DJ drivers on install; docs 0.2.0`.
+- 🟡 **Step 6 (Nutzer):** pkg auf einem Mac mit installiertem sawada- oder OpenA8DJ-Treiber installieren. Danach ist nur `hn Audio 8 DJ` in Audio-MIDI-Setup sichtbar.

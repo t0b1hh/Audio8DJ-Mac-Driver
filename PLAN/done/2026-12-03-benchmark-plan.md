@@ -1,5 +1,7 @@
 # Benchmark: Latenzprofile unbeaufsichtigt messen, Einstellung empfehlen, Report für den Vergleich verschiedener Macs
 
+> Abgeschlossen 2026-12-04. Offene Reste stehen in [`backlog.md`](../backlog.md) (#2, #15–#19, #21).
+
 ## Context
 Heute habe ich auf einem MacBook Pro Late 2013 (Intel) die Profile von Hand verglichen: Profil umschalten, Selftest-Läufe zählen, Event-Log auswerten. Das hat über eine Stunde gedauert. Ergebnis: `low` (9,65 ms Round Trip bei Puffer 64) hat dort etwa alle 3–4 min einen Aussetzer, `mid` lief sauber, liegt mit 13,65 ms aber über den etwa 10 ms, die für DJing mit Timecode-Vinyl wünschenswert sind. Damit Empfehlungen pro Mac-Klasse auf Daten beruhen, sollen auch andere Nutzer so eine Messung machen und ihr Ergebnis auf GitHub einstellen können.
 
@@ -13,7 +15,7 @@ Ziel: ein Befehl, der ohne Aufsicht läuft (Standardmodus `simple` ≈ 20–50 m
 - **Einstellungen über `a8dj-ctl latency`** statt über `set-latency.sh`. `a8dj-ctl` wird installiert, `set-latency.sh` nicht. Es kann auch eigene Werte setzen (Preset plus Overrides). Das ist Schritt 1, er kommt vor dem Benchmark.
 - **Sichern und Wiederherstellen** über eine Kopie der Config-Datei, nicht über das Parsen des Profils. Das ist einfacher und stellt auch Werte exakt wieder her, die der Benchmark nicht kennt.
 
-## Schritt 1: `a8dj-ctl latency`
+## ✅ Schritt 1: `a8dj-ctl latency`
 - **`tools/a8dj-ctl.c`**:
   - `a8dj-ctl latency` zeigt die aktive Einstellung: `fast`/`low`/`mid`/`safe`, `low (default)` ohne Latenz-Zeilen, oder `custom: preset=low in_nbuf=6`. Dazu die wirksamen Werte `uframes`, `nbuf`, `in_nbuf`, `in_margin_us`, `out_margin_us`.
   - `a8dj-ctl latency safe|mid|low|fast [key=value …]` setzt das Preset und optional Overrides. Erlaubte Schlüssel sind `uframes`, `nbuf`, `in_nbuf`, `in_margin_us`, `out_margin_us`, mit denselben Grenzen wie `ApplyKey` in `plugin/usb_engine.c` (z. B. `in_nbuf` 2…`NBUF_MAX`). Ein unbekannter Schlüssel oder ein Wert außerhalb der Grenzen ergibt Exit-Code 2 und einen Hinweis, die Datei bleibt unverändert.
@@ -25,7 +27,7 @@ Ziel: ein Befehl, der ohne Aufsicht läuft (Standardmodus `simple` ≈ 20–50 m
 - **Test:** ein C-Test für die Render-Funktion. Er prüft: Latenz-Zeilen werden ersetzt, andere Zeilen bleiben, `fast` wird ausgeschrieben, Overrides stehen hinter dem Preset, eine leere Datei funktioniert, ungültige Schlüssel und Werte werden abgelehnt. Dazu ein Shell-Test gegen `A8DJ_CONF` nach dem Muster von `tests/ctl_name_test.sh`.
 - Die eigene Profil-Logik in `app/Sources/ConfigFile.swift` bleibt vorerst unverändert. Die Werte müssen weiter zu `usb_engine.c ApplyPreset` passen.
 
-## Schritt 2: `tools/a8dj-benchmark.sh`
+## ✅ Schritt 2: `tools/a8dj-benchmark.sh`
 Muster: `tools/a8dj-selftest.sh` (Funktion `status`, Parsen der Ausgabe von `a8dj-loopback`, Fakes über `A8DJ_CTL` / `A8DJ_LOOPBACK`).
 
 **Aufruf:** `a8dj-benchmark [--mode quick|simple|medium|full] [--minutes N] [--confirm-minutes M] [--target-ms T] [--out 3] [--in 7]`
@@ -137,12 +139,12 @@ Recommended: custom, low + in_nbuf=6 (8.3 ms at buffer 32)
 
 In `tests/Makefile` eintragen.
 
-## Schritt 3: Paket
+## ✅ Schritt 3: Paket
 - `scripts/package.py`: `a8dj-benchmark` (aus `tools/a8dj-benchmark.sh`) kommt in die Tool-Liste nach `/usr/local/bin`.
 - `packaging/install.command`, `packaging/manage.sh` (`TOOLS`) und die Deinstallation um den neuen Pfad ergänzen.
 - `tests/package_test.py` erweitern.
 
-## Schritt 4: App, Tab „Diagnostics“ (Weg B)
+## ⏳ Schritt 4: App, Tab „Diagnostics“ (Weg B)
 Alles in **`app/Sources/SettingsWindow.swift`**. Das vorhandene Ausgabefeld `loopbackOutput` wird mitbenutzt, es gibt keine zweite Textansicht.
 
 - **Knöpfe:** neben „Loopback test…“ kommt „Benchmark…“, davor ein Auswahlmenü mit den vier Modi samt Dauer, z. B. „simple (20–50 min)“; Standard `simple`. Während der Benchmark läuft, heißt der Knopf „Stop“. Nach dem Ende erscheinen „Copy report“, „Show in Finder“ und „Apply recommendation“. Alle drei sind ausgegraut, solange kein Report bzw. keine Empfehlung da ist.
@@ -163,7 +165,7 @@ Alles in **`app/Sources/SettingsWindow.swift`**. Das vorhandene Ausgabefeld `loo
 - **Strings** in `app/Resources/{en,de,ja}.lproj/Localizable.strings`. Die Ausgabe des Skripts bleibt englisch, wie bei `a8dj-loopback`.
 - Der Tab „Diagnostics“ wird höher. Prüfen, dass das Fenster weiterhin passt (siehe 0.3.0: „no longer gets cut off at the bottom“).
 
-## Schritt 4b: Einheitliche Verkabelung für den Loopback-Test der App
+## ⏳ Schritt 4b: Einheitliche Verkabelung für den Loopback-Test der App
 Es gilt überall dieselbe Verkabelung wie beim Selftest: **Out 1/2 → In 5/6** und **Out 3/4 → In 7/8**. Bisher misst der Loopback-Test der App (`runLoopback`, `SettingsWindow.swift:356`) von Out 7/8 nach In 7/8. Wer nach der Selftest-Anleitung verkabelt, sieht dort kein Signal (heute passiert: -240 dBFS).
 
 - `runLoopback` misst beide Routen nacheinander, je 10 s: zuerst `--out 1 --in 5`, dann `--out 3 --in 7`. Beide Ausgaben stehen untereinander in `loopbackOutput`, jeweils mit einer Überschrift für die Route.
@@ -173,7 +175,7 @@ Es gilt überall dieselbe Verkabelung wie beim Selftest: **Out 1/2 → In 5/6** 
 - Unverändert bleibt Schritt 11 in `docs/hardware-test.md` / `.de.md`: Er misst bewusst den Kopfhörerausgang 7/8 und folgt damit der Messung von Upstream.
 - Der Benchmark nutzt standardmäßig die Route 3/4 → 7/8, mit `medium`/`full` beide Routen. Das passt zu dieser Verkabelung.
 
-## Schritt 5: GitHub und Doku
+## ✅ Schritt 5: GitHub und Doku
 - `.github/ISSUE_TEMPLATE/benchmark_result.md`: Titel „Benchmark: <Mac model>“, ein Feld zum Einfügen des Reports, optional die genutzte DAW bzw. DJ-Software und Auffälligkeiten.
 - `docs/cli.md`:
   - `a8dj-ctl latency` mit Overrides,
@@ -184,26 +186,26 @@ Es gilt überall dieselbe Verkabelung wie beim Selftest: **Out 1/2 → In 5/6** 
 - `docs/app.md` (3 Sprachen): Benchmark-Knopf und „Apply recommendation“.
 - `CHANGELOG.md`: Eintrag im Abschnitt 0.3.1, dazu der Hinweis, dass ein Profilwechsel jetzt auch `in_nbuf` zurücksetzt.
 
-## Später: Zwischenstufe als eigenes Profil
+## 🟡 Später: Zwischenstufe als eigenes Profil
 Zeigen die Benchmark-Ergebnisse mehrerer Macs, dass eine Zwischenstufe regelmäßig gewinnt (z. B. `low in_nbuf=6`), wird sie ein eigenes Preset in `usb_engine.c ApplyPreset`, `a8dj-ctl latency` und `ConfigFile.swift`. Der Name ist offen. Das ist nicht Teil dieses Plans.
 
 ## Gefunden, nicht Teil dieses Plans
-- `ConfigFile.swift` hat eine eigene Kopie der Profil-Logik (siehe Schritt 1).
+- 🟡 `ConfigFile.swift` hat eine eigene Kopie der Profil-Logik (siehe Schritt 1).
 
 ## Version
 Kommt in 0.3.1 (Branch `hn/0.3.1`). Die Changelog-Einträge gehen in den vorhandenen Abschnitt `## [0.3.1]`.
 
 ## Verification
-- `make test`: neue Tests für `a8dj-ctl latency`, `benchmark_test.sh` und das Parsen von `recommend:` grün, bestehende ebenfalls.
+- ✅ `make test`: neue Tests für `a8dj-ctl latency`, `benchmark_test.sh` und das Parsen von `recommend:` grün, bestehende ebenfalls.
 - Auf echter Hardware:
-  - M3 Pro: `a8dj-benchmark --minutes 1 --confirm-minutes 2` endet ohne Eingriff, und die Empfehlung ist ein Preset.
-  - Intel 2013: voller Standardlauf. Die Empfehlung stimmt mit den Handmessungen überein: `low` nicht sauber, Kandidat unter 10 ms oder `mid`.
-  - Danach ist die Config-Datei byte-gleich wie vorher (`cmp` gegen eine Kopie).
-  - Der Report liegt auf dem Schreibtisch und in der Zwischenablage, seine Werte stimmen mit dem Event-Log überein.
-- Ctrl-C mitten im Lauf: Die Config ist wiederhergestellt.
+  - ✅ M3 Pro: `a8dj-benchmark --minutes 1 --confirm-minutes 2` endet ohne Eingriff, und die Empfehlung ist ein Preset.
+  - 🟡 Intel 2013: voller Standardlauf. Die Empfehlung stimmt mit den Handmessungen überein: `low` nicht sauber, Kandidat unter 10 ms oder `mid`.
+  - 🟡 Danach ist die Config-Datei byte-gleich wie vorher (`cmp` gegen eine Kopie).
+  - ✅ Der Report liegt auf dem Schreibtisch und in der Zwischenablage, seine Werte stimmen mit dem Event-Log überein.
+- 🟡 Ctrl-C mitten im Lauf: Die Config ist wiederhergestellt.
 - App:
-  - „Benchmark…“ zeigt den Fortschritt live, danach den Report. „Copy report“ und „Show in Finder“ funktionieren.
-  - „Apply recommendation“ füllt den Tab „Latency“, nach „Save“ zeigt `a8dj-ctl latency` die Empfehlung.
-  - „Stop“ mitten im Lauf und das Beenden der App während des Laufs stellen jeweils die Config wieder her.
-  - Während des Laufs sind Loopback-Test, Sprachwechsel und Speichern im Tab „Latency“ gesperrt.
-- Report prüfen: keine Seriennummer, kein Rechner- oder Nutzername.
+  - 🟡 „Benchmark…“ zeigt den Fortschritt live, danach den Report. „Copy report“ und „Show in Finder“ funktionieren.
+  - 🟡 „Apply recommendation“ füllt den Tab „Latency“, nach „Save“ zeigt `a8dj-ctl latency` die Empfehlung.
+  - 🟡 „Stop“ mitten im Lauf und das Beenden der App während des Laufs stellen jeweils die Config wieder her.
+  - 🟡 Während des Laufs sind Loopback-Test, Sprachwechsel und Speichern im Tab „Latency“ gesperrt.
+- ✅ Report prüfen: keine Seriennummer, kein Rechner- oder Nutzername.

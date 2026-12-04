@@ -1,5 +1,7 @@
 # MIDI In / MIDI Out einzeln abschaltbar, MIDI Panic (Settings + a8dj-ctl)
 
+Status: 🟡 geplant, nicht begonnen.
+
 ## Context
 Der User möchte MIDI-Eingabe und -Ausgabe getrennt sperren können. Die Ports „<Name> MIDI In/Out“ sollen dabei in Traktor/DAW sichtbar bleiben (Mappings und Routing bleiben erhalten), es fließen nur keine Daten mehr. Schaltbar in der Settings-App und per `a8dj-ctl`.
 
@@ -12,19 +14,19 @@ Das Sperren passiert nur in `a8dj-midid`; Treiber und USB bleiben unverändert. 
 - Gilt global, nicht pro Gerät. Pro Seriennummer erst mit dem Multi-Device-Plan.
 
 ## Änderungen
-1. **`plugin/device_name_inc.h`**: neue Funktion `A8DJ_ConfFlagOff(text, key)`. Sie nutzt `A8DJ_NameSplit` (letzte Zeile gewinnt, Kommentare werden ignoriert) und liefert 1, wenn der Wert `0` ist. Den Dateikopf um die Zeilen `midi_in`/`midi_out` ergänzen.
-2. **`tools/a8dj-midid.c`**:
+1. 🟡 **`plugin/device_name_inc.h`**: neue Funktion `A8DJ_ConfFlagOff(text, key)`. Sie nutzt `A8DJ_NameSplit` (letzte Zeile gewinnt, Kommentare werden ignoriert) und liefert 1, wenn der Wert `0` ist. Den Dateikopf um die Zeilen `midi_in`/`midi_out` ergänzen.
+2. 🟡 **`tools/a8dj-midid.c`**:
    - Neue Flags `atomic_int gMidiInOff, gMidiOutOff`.
    - Im bestehenden 2-s-Takt (`NAME_CHECK_SECONDS`, neben `SyncPortNames`) die Config-Datei lesen und die Flags setzen. Gleiche Pfadlogik wie `ConfigPath()` in `tools/a8dj-ctl.c:404`, inklusive `A8DJ_CONF` für Tests. Zustandswechsel kommen ins Log.
    - `Emit`: bei `gMidiInOff` verwerfen. Der Parser läuft weiter, damit sein Zustand beim Wiedereinschalten stimmt.
    - `DestReadProc`: bei `gMidiOutOff` Pakete verwerfen.
-3. **`tools/a8dj-ctl.c`**: `a8dj-ctl midi` zeigt den Zustand, `a8dj-ctl midi in|out on|off` schaltet. Schreiben über das vorhandene generische `WriteName(key, value)` (`"0"` = aus, `""` = Zeile entfernen = an). Usage-Text anpassen.
-4. **`app/Sources/ConfigFile.swift`**: `renderName` zu einem generischen `renderLine(key:value:preserving:)` verallgemeinern. `renderName`/`saveName` bleiben als dünne Wrapper. Dazu `midiOff(_ key:, in:)` und `saveMidi(_ key:, on:)`.
-5. **`app/Sources/SettingsWindow.swift`**, Tab Device: Überschrift „MIDI“ mit zwei Checkboxen, „MIDI In (device to apps)“ und „MIDI Out (apps to device)“. Werte werden beim Öffnen und in `refresh()` aus der Config geladen, bei Klick gespeichert. Fehlerdialog wie bei `saveName`. Hinweis: wirkt nach etwa 2 s, die Ports bleiben sichtbar.
-6. **Strings** in `app/Resources/{en,de,ja}.lproj/Localizable.strings`.
-7. **Docs**: `docs/app*.md` (3 Sprachen), `docs/cli.md`, `CHANGELOG.md` (0.3.1).
+3. 🟡 **`tools/a8dj-ctl.c`**: `a8dj-ctl midi` zeigt den Zustand, `a8dj-ctl midi in|out on|off` schaltet. Schreiben über das vorhandene generische `WriteName(key, value)` (`"0"` = aus, `""` = Zeile entfernen = an). Usage-Text anpassen.
+4. 🟡 **`app/Sources/ConfigFile.swift`**: `renderName` zu einem generischen `renderLine(key:value:preserving:)` verallgemeinern. `renderName`/`saveName` bleiben als dünne Wrapper. Dazu `midiOff(_ key:, in:)` und `saveMidi(_ key:, on:)`.
+5. 🟡 **`app/Sources/SettingsWindow.swift`**, Tab Device: Überschrift „MIDI“ mit zwei Checkboxen, „MIDI In (device to apps)“ und „MIDI Out (apps to device)“. Werte werden beim Öffnen und in `refresh()` aus der Config geladen, bei Klick gespeichert. Fehlerdialog wie bei `saveName`. Hinweis: wirkt nach etwa 2 s, die Ports bleiben sichtbar.
+6. 🟡 **Strings** in `app/Resources/{en,de,ja}.lproj/Localizable.strings`.
+7. 🟡 **Docs**: `docs/app*.md` (3 Sprachen), `docs/cli.md`, `CHANGELOG.md` (0.3.1).
 
-## Hängende Noten beim Abschalten
+## 🟡 Hängende Noten beim Abschalten
 Gleiches Vorgehen wie DAWs beim Wechsel des Ziels: gehaltene Noten mitschreiben und beim Abschalten gezielt beenden. Nur CC 123 reicht nicht, manche Geräte ignorieren ihn, und er beendet keine Noten, die nur noch das Sustain-Pedal hält. Note-Offs für alle Noten auf allen Kanälen (128 × 16, etwa 6 KB, rund 2 s über die MIDI-Leitung) kommen auch nicht in Frage.
 
 - **Neue Datei `plugin/midi_notes.h`** (header-only wie `midi_queue.h`). Sie enthält einen Zustand pro Richtung:
@@ -42,7 +44,7 @@ Gleiches Vorgehen wie DAWs beim Wechsel des Ziels: gehaltene Noten mitschreiben 
 - **MIDI In:** `Emit` (bekommt vom Parser vollständige Nachrichten) ruft `A8DJ_NotesTrack` auf. Beim Wechsel auf aus werden die Release-Bytes über `Emit` an die Apps geschickt, bevor `gMidiInOff` gesetzt wird. Das läuft alles in der Hauptschleife, kein Lock nötig.
 - Einschalten schickt nichts. Während eine Richtung aus ist, wird nichts mitgeschrieben; beim Abschalten wurde der Zustand geleert.
 
-## MIDI Panic
+## 🟡 MIDI Panic
 Ein Button in den Settings (Tab Device, unter „MIDI“) und `a8dj-ctl panic`. Er schickt allen Geräten am MIDI-Ausgang das Signal zum Beenden, auch wenn MIDI Out gerade aus ist.
 
 - **An der Sperre vorbei:** MIDI wird nicht kurz eingeschaltet. `gMidiOutOff` sperrt nur Pakete der Apps in `DestReadProc`. Die Panic-Bytes gehen direkt in `gOutputQueue`. So kommen keine App-Daten durch, und der 2-s-Takt spielt keine Rolle.
@@ -63,7 +65,7 @@ Ein Button in den Settings (Tab Device, unter „MIDI“) und `a8dj-ctl panic`. 
   - Läuft der Agent nicht, meldet die App einen Fehler und `a8dj-ctl` gibt Exit-Code 1 zurück.
 - **Offen:** ob der Button auch ins Menüleisten-Menü soll, dort wäre er im Notfall schneller erreichbar.
 
-### Zu prüfen: verkraftet das Gerät 4 KB am Stück?
+### 🟡 Zu prüfen: verkraftet das Gerät 4 KB am Stück?
 Der Treiber schickt MIDI in `MIDI_WRITE`-Paketen von höchstens 250 Bytes (`A8DJ_UsbMidiSend`, `plugin/midi.h`). Wie groß der Puffer in der Firmware vor der MIDI-Leitung ist, ist unbekannt. Kommen die Bytes schneller über USB als über die MIDI-Leitung (etwa 3100 B/s), können welche verloren gehen.
 - **Hardware-Test:**
   - Ein Kabel von MIDI Out nach MIDI In.

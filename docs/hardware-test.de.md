@@ -2,7 +2,7 @@
 
 [English](hardware-test.md)
 
-Dieses Protokoll klärt die offenen Gerätefragen aus dem Design (`PLAN/…-design.md`, Abschnitt „Am Gerät zu klären“) und prüft die neuen Funktionen. Jeder Schritt hat einen Befehl und das erwartete Ergebnis. Bitte die Ergebnisse unten in die Tabelle eintragen und zurückmelden.
+Dieses Protokoll klärt die offenen Gerätefragen (`PLAN/backlog.md`, #6–#9) und prüft die neuen Funktionen. Jeder Schritt hat einen Befehl und das erwartete Ergebnis. Bitte die Ergebnisse unten in die Tabelle eintragen und zurückmelden.
 
 ## Vorbereitung
 
