@@ -82,7 +82,7 @@ Muster: `tools/a8dj-selftest.sh` (Funktion `status`, Parsen der Ausgabe von `a8d
 5. **Bestätigung:** Der Kandidat ist der schnellste saubere, der das Ziel erreicht. Erreicht keiner das Ziel, ist es der schnellste saubere überhaupt. Er läuft noch einmal 10 min.
    - Ist er sauber, wird er empfohlen.
    - Sonst ist der nächste Kandidat die nächstlangsamere saubere Stufe in der Reihenfolge fast → low → low + in_nbuf=6 → 1 ms × 5 → mid → safe. Noch nicht gemessene Stufen werden dabei zuerst gesucht (Suchdauer); eine unsaubere wird übersprungen. So kommt auch `safe` dran, wenn `mid` durchfällt. Ziel: die sauberste Einstellung mit der geringsten Latenz (abgestimmt 2026-12-03, durchgehend seit 2026-12-04).
-   - Höchstens drei Bestätigungsläufe (2026-12-04: auf dem M3 fielen `low` und `1 ms × 5` durch, `mid` kam bei zwei Läufen nie dran). Danach lautet die Empfehlung „none confirmed, see troubleshooting“.
+   - Höchstens drei Bestätigungsläufe (2026-12-04: auf dem M3 fielen `low` und `1 ms × 5` durch, `mid` kam bei zwei Läufen nie dran). Danach lautet die Empfehlung „none confirmed“ mit Grund (2026-12-04): „no setting ran without dropouts in the 3 min search.“ oder „low, 1 ms × 5 and mid were clean in the 3 min search but dropped out in the 10 min confirmation.“, dann „Quit other audio and USB programs (Chrome, UA Connect, browser tabs playing video), try another USB port or restart the Mac, then run again; see docs/troubleshooting.md.“
 6. **Empfehlung:**
    - Preset: `Recommended: mid (12.3 ms at buffer 32)` plus der Befehl `a8dj-ctl latency mid`.
    - Eigene Werte: `Recommended: custom, low + in_nbuf=6 (8.3 ms at buffer 32)` plus `a8dj-ctl latency low in_nbuf=6` und die Config-Zeilen.

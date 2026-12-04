@@ -334,11 +334,13 @@ for i in 0 1 2 3 4 5; do
     if ! above "${R_RT32[$i]}" "$TARGET_MS"; then candidate=$i; break; fi
 done
 RECOMMEND=""
+FAILED=()   # labels of the candidates that dropped out in their confirmation
 runs=0
 while [ -n "$candidate" ] && [ "$runs" -lt 3 ]; do
     run_candidate "$candidate" "$CONFIRM_MINUTES"
     runs=$((runs + 1))
     if [ "$LAST_CLEAN" = 1 ]; then RECOMMEND=$candidate; break; fi
+    FAILED+=("${LABELS[$candidate]}")
     [ "$runs" -lt 3 ] || break   # no search for a candidate that would not run
     next_candidate "$candidate"
     candidate=$NEXT
@@ -390,7 +392,17 @@ if [ -n "$RECOMMEND" ]; then
         RECOMMENDATION+=$'\n'"quick: short runs may miss dropouts that come every few minutes; confirm with simple."
     fi
 else
-    RECOMMENDATION="Recommended: none confirmed, see troubleshooting"
+    if [ "${#FAILED[@]}" = 0 ]; then
+        RECOMMENDATION="Recommended: none confirmed: no setting ran without dropouts in the $MINUTES min search."
+    else
+        # "a", "a and b", "a, b and c"
+        failed=${FAILED[0]}
+        for ((i = 1; i < ${#FAILED[@]}; i++)); do
+            if [ "$i" = $((${#FAILED[@]} - 1)) ]; then failed+=" and ${FAILED[$i]}"; else failed+=", ${FAILED[$i]}"; fi
+        done
+        RECOMMENDATION="Recommended: none confirmed: $failed were clean in the $MINUTES min search but dropped out in the $CONFIRM_MINUTES min confirmation."
+    fi
+    RECOMMENDATION+=$'\n'"Quit other audio and USB programs (Chrome, UA Connect, browser tabs playing video), try another USB port or restart the Mac, then run again; see docs/troubleshooting.md."
 fi
 
 # Mac data: no serial number, computer or user name.

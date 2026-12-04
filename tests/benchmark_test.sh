@@ -118,9 +118,17 @@ grep -q '^Note: above the 10 ms target' <<<"$out"
 # At most three confirmation runs.
 out=$(DIRTY='|fast|' CONFIRM_DIRTY='|low|low in_nbuf=6|low nbuf=5|mid|' run)
 [ "$(steps "$out" | grep -c '0.02 min')" = 3 ]
-grep -qx 'Recommended: none confirmed, see troubleshooting' <<<"$out"
+grep -qx 'Recommended: none confirmed: low, low + in_nbuf=6 and 1 ms × 5 were clean in the 0.01 min search but dropped out in the 0.02 min confirmation.' <<<"$out"
+grep -qx 'Quit other audio and USB programs (Chrome, UA Connect, browser tabs playing video), try another USB port or restart the Mac, then run again; see docs/troubleshooting.md.' <<<"$out"
 ! grep -q '^recommend:' <<<"$out"
 cmp -s "$A8DJ_CONF" "$dir/before"
+
+# No setting clean in the search: nothing to confirm.
+out=$(DIRTY='|fast|low|low in_nbuf=6|low nbuf=5|mid|safe|' run)
+! grep -q '0.02 min' <<<"$(steps "$out")"
+grep -qx 'Recommended: none confirmed: no setting ran without dropouts in the 0.01 min search.' <<<"$out"
+grep -q '^Quit other audio and USB programs' <<<"$out"
+! grep -q '^recommend:' <<<"$out"
 
 # low looked clean in the search but fails its confirmation: the intermediate steps come before mid.
 out=$(DIRTY='|fast|' CONFIRM_DIRTY='|low|' run)
