@@ -27,6 +27,8 @@ When another program holds the device, the menu names it ([details](troubleshoot
 
 - **Name:** the device's own name, stored by serial number (`name.<serial>=` in `/Users/Shared/audio8dj.conf`). Empty means the default name. Applies once no app uses the device; the MIDI ports follow. Same as `a8dj-ctl name "…"`.
 - **Inputs:** ground lift per input mode and the lock for the front-panel switch. Applied immediately.
+- **MIDI:** MIDI In (device to apps) and MIDI Out (apps to device) can be switched off separately; the ports stay visible in apps, so mappings and routing are kept. Switching off ends notes still held. Applies within about 2 s. Same as `a8dj-ctl midi in|out on|off`.
+- **MIDI panic:** ends all notes on the device connected to MIDI OUT (note off for every note, sustain off, all sound off, reset controllers on all 16 channels), also while MIDI Out is off. Same as `a8dj-ctl panic`.
 
 ### Latency
 

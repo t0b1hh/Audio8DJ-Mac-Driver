@@ -11,6 +11,11 @@
  *   a8dj-ctl set mode=tc-vinyl|tc-cd|phono [liftVinyl=0|1] [liftCdLine=0|1] [liftPhono=0|1] [lock=0|1]
  *   a8dj-ctl watch
  *   a8dj-ctl midiloop      (MIDI OUT cabled to MIDI IN, no audio app needed)
+ *   a8dj-ctl midiburst [N] (same cable: N panic messages at once, all must come back)
+ *   a8dj-ctl midi                     (show MIDI In/Out and the output brake)
+ *   a8dj-ctl midi in|out on|off       (stop or resume one direction; ports stay)
+ *   a8dj-ctl midirate [N|default]     (output brake in bytes/s, 0 = off)
+ *   a8dj-ctl panic                    (all notes off on the device, via a8dj-midid)
  *   a8dj-ctl usb           (interfaces/endpoints per alt setting; read-only, no open)
  *   a8dj-ctl name                     (show the device name and serial number)
  *   a8dj-ctl name "A8 Live"           (name the connected device, by serial number)
@@ -33,7 +38,10 @@
 #include <limits.h>
 #include <fcntl.h>
 #include <libgen.h>
+#include <signal.h>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <mach/mach_time.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,12 +49,16 @@
 #include <time.h>
 #include <unistd.h>
 #include "midi_ports.h"
+#include "midi_notes.h"
 #include "device_name_inc.h"
 #include "latency_conf_inc.h"
 
 #define kDeviceUID           "hnAudio8DJ:0"
 #define kA8DJPropertyControl 'hnCT'
 #define kA8DJPropertyStatus  'hnST'
+#define kMidiAgentLabel      "de.hn-worx.a8dj.midid"   ///< LaunchAgent of a8dj-midid
+
+extern char **environ;
 
 /**
  * Looks up the driver's CoreAudio device by its UID (kDeviceUID).
@@ -340,6 +352,131 @@ static int MidiLoop(void)
     return gEchoes == 10 ? 0 : 1;
 }
 
+/** Bytes received back by MidiBurst(). */
+static uint8_t gBurstIn[65536];
+static _Atomic size_t gBurstInLen;
+/** Host time of the last byte received by MidiBurst(). */
+static _Atomic uint64_t gBurstLast;
+
+/**
+ * CoreMIDI read callback for MidiBurst(): collects every byte.
+ *
+ * @param list Received packets.
+ * @param ref  Port reference context (unused).
+ * @param src  Source connection context (unused).
+ */
+static void BurstRead(const MIDIPacketList *list, void *ref, void *src)
+{
+    (void)ref; (void)src;
+    const MIDIPacket *p = &list->packet[0];
+    for (UInt32 i = 0; i < list->numPackets; i++, p = MIDIPacketNext(p)) {
+        size_t len = gBurstInLen;
+        for (UInt16 b = 0; b < p->length && len < sizeof(gBurstIn); b++) gBurstIn[len++] = p->data[b];
+        gBurstInLen = len;
+        gBurstLast = mach_absolute_time();
+    }
+}
+
+/**
+ * Expands a byte stream into three-byte channel messages (running status
+ * resolved, real-time bytes skipped).
+ *
+ * @param in    Bytes.
+ * @param n     Number of bytes.
+ * @param out   Receives the messages.
+ * @param max   Capacity of out in messages.
+ * @return Number of messages.
+ */
+static size_t BurstMessages(const uint8_t *in, size_t n, uint8_t (*out)[3], size_t max)
+{
+    size_t count = 0;
+    uint8_t status = 0, data[2];
+    int have = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (in[i] >= 0xF8) continue;
+        if (in[i] & 0x80) { status = in[i]; have = 0; continue; }
+        data[have++] = in[i];
+        if (have == 2) {
+            if (status && count < max) {
+                out[count][0] = status; out[count][1] = data[0]; out[count][2] = data[1];
+                count++;
+            }
+            have = 0;
+        }
+    }
+    return count;
+}
+
+/**
+ * MIDI burst test: sends the panic message N times in one packet through
+ * a8dj-midid and compares what comes back through the cable, message by
+ * message. a8dj-midid's output brake paces it; nothing is paced here.
+ *
+ * @param argc Arguments after "midiburst".
+ * @param argv Nothing, or the number of passes (1..10).
+ * @return 0 if every message came back in order, 1 otherwise or if the ports
+ *         are missing, 2 for a usage error.
+ */
+static int MidiBurst(int argc, char **argv)
+{
+    int passes = argc ? atoi(argv[0]) : 1;
+    if (argc > 1 || passes < 1 || passes > 10) {
+        fprintf(stderr, "usage: a8dj-ctl midiburst [1..10]\n");
+        return 2;
+    }
+    static uint8_t tx[10 * A8DJ_NOTES_PANIC_SIZE];
+    size_t n = 0;
+    for (int i = 0; i < passes; i++) n += A8DJ_NotesPanic(tx + n, sizeof(tx) - n);
+
+    MIDIEndpointRef in = FindEndpoint(A8DJ_MIDI_IN_UNIQUE_ID);
+    MIDIEndpointRef out = FindEndpoint(A8DJ_MIDI_OUT_UNIQUE_ID);
+    if (!in || !out) { fprintf(stderr, "MIDI ports not found (is a8dj-midid running?)\n"); return 1; }
+    MIDIClientRef client;
+    MIDIPortRef inPort, outPort;
+    MIDIClientCreate(CFSTR("a8dj-ctl"), NULL, NULL, &client);
+    MIDIInputPortCreate(client, CFSTR("in"), BurstRead, NULL, &inPort);
+    MIDIOutputPortCreate(client, CFSTR("out"), &outPort);
+    MIDIPortConnectSource(inPort, in, NULL);
+    usleep(200 * 1000);
+
+    static uint8_t buffer[sizeof(tx) + 1024];
+    MIDIPacketList *list = (MIDIPacketList *)buffer;
+    MIDIPacket *p = MIDIPacketListInit(list);
+    p = MIDIPacketListAdd(list, sizeof(buffer), p, 0, n, tx);
+    mach_timebase_info_data_t tb;
+    mach_timebase_info(&tb);
+    uint64_t sent = mach_absolute_time();
+    if (!p || MIDISend(outPort, out, list) != noErr) { fprintf(stderr, "MIDISend failed\n"); return 1; }
+
+    // Done once nothing arrived for 1 s (2 s before the first byte), at most 60 s.
+    const uint64_t second = 1000000000ull * tb.denom / tb.numer;
+    while (mach_absolute_time() - sent < 60 * second) {
+        usleep(100 * 1000);
+        uint64_t last = gBurstLast;
+        if (mach_absolute_time() - (last ? last : sent) > (last ? 1 : 2) * second) break;
+    }
+
+    static uint8_t want[10 * 16 * 132][3], got[10 * 16 * 132][3];
+    size_t wanted = BurstMessages(tx, n, want, sizeof(want) / 3);
+    size_t received = BurstMessages(gBurstIn, gBurstInLen, got, sizeof(got) / 3);
+    size_t bad = SIZE_MAX;
+    for (size_t i = 0; i < wanted && bad == SIZE_MAX; i++)
+        if (i >= received || memcmp(want[i], got[i], 3)) bad = i;
+    if (bad == SIZE_MAX && received > wanted) bad = wanted;
+    uint64_t last = gBurstLast;
+    double seconds = last ? (double)(last - sent) * tb.numer / tb.denom / 1e9 : 0;
+    printf("midiburst: %zu/%zu messages, %.1f s\n", received, wanted, seconds);
+    if (bad != SIZE_MAX) {
+        if (bad < received && bad < wanted)
+            printf("first mismatch at message %zu: expected %02X %02X %02X, got %02X %02X %02X\n", bad,
+                   want[bad][0], want[bad][1], want[bad][2], got[bad][0], got[bad][1], got[bad][2]);
+        else
+            printf("first mismatch at message %zu: %s\n", bad, bad >= received ? "missing" : "extra message");
+        return 1;
+    }
+    return 0;
+}
+
 /**
  * Lists every alternate setting with its endpoints from the configuration descriptor.
  *
@@ -398,23 +535,6 @@ static int UsbDescriptors(void)
     return 0;
 }
 
-/**
- * The config file the driver reads: the first existing of its two paths
- * (usb_engine.c kConfigPaths), else the editable one. A8DJ_CONF overrides it.
- *
- * @return File path.
- */
-static const char *ConfigPath(void)
-{
-    const char *path = getenv("A8DJ_CONF");
-    if (path && path[0]) return path;
-    struct stat info;
-    if (stat("/Users/Shared/audio8dj.conf", &info) != 0 &&
-        stat("/Library/Preferences/com.sawada.audio8dj.conf", &info) == 0)
-        return "/Library/Preferences/com.sawada.audio8dj.conf";
-    return "/Users/Shared/audio8dj.conf";
-}
-
 static char gConfText[16384];                        ///< config file contents, read by ReadConfig
 static char gConfOut[sizeof(gConfText) + 512];       ///< new contents, written by ReplaceConfig
 
@@ -426,7 +546,7 @@ static char gConfOut[sizeof(gConfText) + 512];       ///< new contents, written 
  */
 static int ReadConfig(mode_t *mode)
 {
-    const char *path = ConfigPath();
+    const char *path = A8DJ_ConfigPath();
     *mode = 0644;
     gConfText[0] = 0;
     FILE *f = fopen(path, "r");
@@ -455,7 +575,7 @@ static int ReadConfig(mode_t *mode)
  */
 static int ReplaceConfig(mode_t mode)
 {
-    const char *path = ConfigPath();
+    const char *path = A8DJ_ConfigPath();
     const char *out = gConfOut;
     char dir[PATH_MAX], tmp[PATH_MAX];
     snprintf(dir, sizeof(dir), "%s", path);
@@ -485,7 +605,7 @@ static int WriteName(const char *key, const char *name)
     mode_t mode;
     if (ReadConfig(&mode)) return 1;
     if (A8DJ_RenderName(gConfText, key, name, gConfOut, sizeof(gConfOut)) != 0) {
-        fprintf(stderr, "%s: too large\n", ConfigPath());
+        fprintf(stderr, "%s: too large\n", A8DJ_ConfigPath());
         return 1;
     }
     return ReplaceConfig(mode);
@@ -611,12 +731,110 @@ static int Latency(int argc, char **argv)
     if (ReadConfig(&mode)) return 1;
     if (A8DJ_RenderLatency(gConfText, argv[0], (const char *const *)argv + 1, argc - 1,
                            gConfOut, sizeof(gConfOut)) != 0) {
-        fprintf(stderr, "%s: too large\n", ConfigPath());
+        fprintf(stderr, "%s: too large\n", A8DJ_ConfigPath());
         return 1;
     }
     if (ReplaceConfig(mode)) return 1;
     A8DJ_DescribeLatency(gConfOut, gConfText, sizeof(gConfText));
     printf("latency %s (applies once no app uses the device)\n", gConfText);
+    return 0;
+}
+
+/**
+ * "midi" subcommand: shows both directions and the output brake, or switches
+ * one direction (midi_in / midi_out; "on" removes the line).
+ *
+ * @param argc Arguments after "midi".
+ * @param argv Nothing, or "in"/"out" and "on"/"off".
+ * @return 0 on success, 1 on a file error, 2 for a usage error.
+ */
+static int Midi(int argc, char **argv)
+{
+    mode_t mode;
+    if (argc == 0) {
+        if (ReadConfig(&mode)) return 1;
+        char value[16];
+        printf("in      %s\nout     %s\n", A8DJ_ConfFlagOff(gConfText, "midi_in") ? "off" : "on",
+               A8DJ_ConfFlagOff(gConfText, "midi_out") ? "off" : "on");
+        if (!A8DJ_ConfValue(gConfText, "midi_out_rate", value, sizeof(value)))
+            printf("rate    %d (default)\n", A8DJ_MIDI_RATE_DEFAULT);
+        else if (A8DJ_MidiRateParse(value) < 0)
+            printf("rate    %d (midi_out_rate=%s is invalid)\n", A8DJ_MIDI_RATE_DEFAULT, value);
+        else
+            printf("rate    %s%s\n", value, strcmp(value, "0") ? "" : " (brake off)");
+        return 0;
+    }
+    if (argc != 2 || (strcmp(argv[0], "in") && strcmp(argv[0], "out")) ||
+        (strcmp(argv[1], "on") && strcmp(argv[1], "off")))
+        return Usage();
+    int on = !strcmp(argv[1], "on");
+    if (WriteName(strcmp(argv[0], "in") ? "midi_out" : "midi_in", on ? "" : "0")) return 1;
+    printf("MIDI %s %s (applies within 2 s, the ports stay)\n", strcmp(argv[0], "in") ? "Out" : "In",
+           on ? "on" : "off");
+    return 0;
+}
+
+/**
+ * "midirate" subcommand: shows or sets the output brake (midi_out_rate).
+ *
+ * @param argc Arguments after "midirate".
+ * @param argv Nothing, a rate in bytes/s (0 or A8DJ_MIDI_RATE_MIN..MAX), or "default".
+ * @return 0 on success, 1 on a file error, 2 for a usage error or invalid rate.
+ */
+static int MidiRate(int argc, char **argv)
+{
+    if (argc == 0) {
+        mode_t mode;
+        if (ReadConfig(&mode)) return 1;
+        char value[16];
+        long rate = A8DJ_ConfValue(gConfText, "midi_out_rate", value, sizeof(value)) ? A8DJ_MidiRateParse(value) : -2;
+        if (rate == -2) printf("%d (default)\n", A8DJ_MIDI_RATE_DEFAULT);
+        else if (rate < 0) printf("%d (midi_out_rate=%s is invalid)\n", A8DJ_MIDI_RATE_DEFAULT, value);
+        else printf("%ld%s\n", rate, rate ? "" : " (brake off)");
+        return 0;
+    }
+    if (argc > 1) return Usage();
+    int reset = !strcmp(argv[0], "default");
+    if (!reset && A8DJ_MidiRateParse(argv[0]) < 0) {
+        fprintf(stderr, "invalid rate %s: 0 (off) or %d..%d bytes/s, or default\n", argv[0],
+                A8DJ_MIDI_RATE_MIN, A8DJ_MIDI_RATE_MAX);
+        return 2;
+    }
+    if (WriteName("midi_out_rate", reset ? "" : argv[0])) return 1;
+    if (reset) printf("MIDI Out brake %d bytes/s (default)\n", A8DJ_MIDI_RATE_DEFAULT);
+    else if (!strcmp(argv[0], "0")) printf("MIDI Out brake off\n");
+    else printf("MIDI Out brake %s bytes/s\n", argv[0]);
+    return 0;
+}
+
+/**
+ * "panic" subcommand: asks a8dj-midid (SIGUSR1 through launchctl) to send
+ * all notes off to the device, also while MIDI Out is off.
+ *
+ * A8DJ_MIDID_LABEL overrides the LaunchAgent label (tests).
+ *
+ * @return 0 if the signal was delivered, 1 if the agent is not running.
+ */
+static int Panic(void)
+{
+    const char *label = getenv("A8DJ_MIDID_LABEL");
+    char target[256];
+    snprintf(target, sizeof(target), "gui/%u/%s", (unsigned)getuid(), label && label[0] ? label : kMidiAgentLabel);
+    char *args[] = { "launchctl", "kill", "SIGUSR1", target, NULL };
+    pid_t pid;
+    int status = 0;
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+    int spawned = posix_spawn(&pid, "/bin/launchctl", &actions, NULL, args, environ) == 0 &&
+                  waitpid(pid, &status, 0) == pid;
+    posix_spawn_file_actions_destroy(&actions);
+    if (!spawned || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        fprintf(stderr, "MIDI agent %s not running\n", target);
+        return 1;
+    }
+    printf("panic sent (all notes off on the device)\n");
     return 0;
 }
 
@@ -628,7 +846,8 @@ static int Latency(int argc, char **argv)
 static int Usage(void)
 {
     fprintf(stderr,
-        "usage: a8dj-ctl status | get | raw | watch | midiloop | usb\n"
+        "usage: a8dj-ctl status | get | raw | watch | midiloop | midiburst [N] | panic | usb\n"
+        "       a8dj-ctl midi [in|out on|off] | midirate [N|default]\n"
         "       a8dj-ctl name [NAME] | name --default NAME\n"
         "       a8dj-ctl latency [safe|mid|low|fast [uframes=N] [nbuf=N] [in_nbuf=N] [in_margin_us=N] [out_margin_us=N]]\n"
         "       a8dj-ctl set mode=tc-vinyl|tc-cd|phono [liftVinyl=0|1] [liftCdLine=0|1] [liftPhono=0|1] [lock=0|1]\n");
@@ -638,7 +857,8 @@ static int Usage(void)
 /**
  * Dispatches the subcommand.
  *
- * "midiloop", "usb", "name" and "latency" look up what they need themselves; all other
+ * "midiloop", "midiburst", "midi", "midirate", "panic", "usb", "name" and "latency"
+ * look up what they need themselves; all other
  * commands need the CoreAudio device.
  *
  * @param argc Argument count.
@@ -650,6 +870,10 @@ int main(int argc, char **argv)
 {
     if (argc < 2) return Usage();
     if (strcmp(argv[1], "midiloop") == 0) return MidiLoop();
+    if (strcmp(argv[1], "midiburst") == 0) return MidiBurst(argc - 2, argv + 2);
+    if (strcmp(argv[1], "midi") == 0) return Midi(argc - 2, argv + 2);
+    if (strcmp(argv[1], "midirate") == 0) return MidiRate(argc - 2, argv + 2);
+    if (strcmp(argv[1], "panic") == 0) return Panic();
     if (strcmp(argv[1], "usb") == 0) return UsbDescriptors();
     if (strcmp(argv[1], "name") == 0) return Name(argc - 2, argv + 2);
     if (strcmp(argv[1], "latency") == 0) return Latency(argc - 2, argv + 2);

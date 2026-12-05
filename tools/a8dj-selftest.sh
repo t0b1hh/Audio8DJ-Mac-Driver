@@ -3,8 +3,10 @@
 #
 # Cabling: MIDI OUT -> MIDI IN, output A (1/2) -> input C (5/6),
 #          output B (3/4) -> input D (7/8).
-# Checks MIDI without audio, then each audio route (latency, level, dropouts)
-# with a MIDI loop while the audio stream runs. Quit other audio apps first,
+# Starts with a line check of a few seconds: if a cable is missing or in the
+# wrong socket, it says which and stops. Then checks MIDI without audio (ten
+# notes, then a burst the size of the MIDI panic), then each audio route (latency, level, dropouts) with a MIDI loop
+# while the audio stream runs. Quit other audio apps first,
 # and programs that open USB devices (Chrome, UA Connect): they cause dropouts.
 #
 # Usage: bash tools/a8dj-selftest.sh [seconds per route, default 20]
@@ -21,6 +23,47 @@ pass() { printf 'PASS  %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); }
 status() { "$CTL" status | awk -v k="$1" '$1 == k { sub(/^[^ ]+ +/, ""); print }'; }
 
+# Waits up to 5 s for the audio stream to stop, e.g. after a previous run.
+wait_idle() {
+    [ "$(status streaming)" = 0 ] && return
+    echo "waiting for the audio stream to stop..."
+    for _ in $(seq 50); do
+        [ "$(status streaming)" = 0 ] && break
+        sleep 0.1
+    done
+}
+
+# Line check: are the cables where the checks expect them? One hint per wrong
+# cable, then stop: without the cables every later check fails anyway.
+line_check() {
+    local hints=() out route o name i iname got
+    [ "$("$CTL" midiloop)" = "midiloop: 0/10 notes came back" ] && hints+=("MIDI: connect MIDI OUT to MIDI IN")
+
+    if ! out=$("$LOOPBACK" --check 2>&1); then
+        hints+=("audio: a8dj-loopback --check failed: $(tail -1 <<<"$out")")
+    else
+        for route in "1-2 A 5-6 C" "3-4 B 7-8 D"; do
+            read -r o name i iname <<<"$route"
+            got=$(sed -nE "s/^check out $o -> (none|in [0-9]-[0-9]).*/\1/p" <<<"$out")
+            case "$got" in
+            "in $i") ;;
+            "") hints+=("output $name ${o/-//}: could not read the a8dj-loopback --check output") ;;
+            none) hints+=("output $name ${o/-//}: no signal on any input, connect it to input $iname ${i/-//}") ;;
+            *) got=${got#in }; hints+=("output $name ${o/-//} arrives on input ${got/-//}, connect it to input $iname ${i/-//} instead") ;;
+            esac
+        done
+    fi
+
+    if [ ${#hints[@]} = 0 ]; then
+        pass "line check: MIDI OUT -> IN, A 1/2 -> C 5/6, B 3/4 -> D 7/8"
+        return
+    fi
+    printf 'FAIL  line check: %s\n' "${hints[@]}"
+    echo
+    echo "fix the cabling and run again"
+    exit 1
+}
+
 # MIDI loop; $1 names the situation, $2 the expected streaming state.
 midi_check() {
     local lost0 result lost1
@@ -34,6 +77,19 @@ midi_check() {
         pass "MIDI $1: 10/10"
     else
         fail "MIDI $1: ${result#midiloop: }, lost bytes $((lost1 - lost0))"
+    fi
+}
+
+# MIDI burst without audio: the panic message at once, paced by a8dj-midid's
+# output brake; every message has to come back in order.
+burst_check() {
+    local result status
+    result=$("$CTL" midiburst)
+    status=$?
+    if [ "$status" = 0 ]; then
+        pass "MIDI burst: ${result#midiburst: }"
+    else
+        fail "MIDI burst: $(tr '\n' ' ' <<<"${result#midiburst: }")(lower the rate: a8dj-ctl midirate)"
     fi
 }
 
@@ -98,15 +154,11 @@ if [ -n "$foreign" ]; then
     exit 1
 fi
 
-if [ "$(status streaming)" != 0 ]; then         # e.g. right after a previous run
-    echo "waiting for the audio stream to stop..."
-    for _ in $(seq 50); do                      # wait up to 5 s
-        [ "$(status streaming)" = 0 ] && break
-        sleep 0.1
-    done
-fi
-
+wait_idle
+line_check
+wait_idle
 midi_check "without audio" 0
+burst_check
 route_check "A 1/2 -> C 5/6" 1 5
 route_check "B 3/4 -> D 7/8" 3 7
 

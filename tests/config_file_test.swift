@@ -67,6 +67,16 @@ struct ConfigFileTest {
                      == "uframes=8\nname.SN-C=Two\n")
         precondition(ConfigFile.renderName("", for: "SN-A", preserving: "name.SN-A=Live\nname.SN-A=Dup\nnbuf=3\n")
                      == "nbuf=3\n")
-        print("PASS: config parse/render keeps unknown lines, presets, profiles, loopback latency parse, device names")
+
+        precondition(!ConfigFile.midiOff("midi_in", in: ""), "a missing line means on")
+        precondition(ConfigFile.midiOff("midi_in", in: "midi_in = 0\n"))
+        precondition(!ConfigFile.midiOff("midi_in", in: "midi_in=0\nmidi_in=1\n"), "the last line wins")
+        precondition(!ConfigFile.midiOff("midi_in", in: "# midi_in=0\nmidi_out=0\n"))
+        let midi = ConfigFile.renderLine(key: "midi_out", value: "0", preserving: "name=Live\nmidi_out=1\nmidi_out=0\n")
+        precondition(midi == "name=Live\nmidi_out=0\n")
+        precondition(ConfigFile.renderLine(key: "midi_out", value: "", preserving: midi) == "name=Live\n")
+        let latency = ConfigFile.render(LatencyConfig(preset: "low", values: [:]), preserving: "midi_in=0\nmidi_out_rate=900\n")
+        precondition(latency.contains("midi_in=0\n") && latency.contains("midi_out_rate=900\n"), "latency save keeps MIDI lines")
+        print("PASS: config parse/render keeps unknown lines, presets, profiles, loopback latency parse, device names, MIDI switches")
     }
 }

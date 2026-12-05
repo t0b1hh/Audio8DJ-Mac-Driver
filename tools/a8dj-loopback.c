@@ -14,7 +14,10 @@
  *
  * Usage: a8dj-loopback [--out 7] [--in 7] [--buffer 64] [--seconds 30]
  *                      [--rate 48000] [--level -12] [--wav file.raw]
- * Channels are 1-based; the pair (n, n+1) is driven. Build: scripts/build.sh
+ *        a8dj-loopback --check
+ * Channels are 1-based; the pair (n, n+1) is driven. --check is a line check
+ * of about 1.5 s: a short sine on outputs 1/2, then 3/4, and for each the
+ * input pair it arrives on. Build: scripts/build.sh
  */
 
 #include <Accelerate/Accelerate.h>
@@ -49,6 +52,14 @@ static UInt32 gBufferFrames;
 #define T_CLICKS   3.0     // 1.0 .. 4.0: bursts every 250 ms
 #define T_NOISE    10.0    // 4.0 .. 14.0: white noise
 #define F_SINE     997.0   // after that: steady sine
+
+// Line check plan (--check), in seconds from the first output frame.
+#define CHECK_SETTLE 0.3
+#define CHECK_SLOT   0.5   // per output pair: 0.4 s sine, then silence
+#define CHECK_PAIRS  2     // outputs 1/2 and 3/4
+
+/** Input peak per input channel while output pair p played, written by CheckProc. */
+static float gCheckPeak[CHECK_PAIRS][CH];
 
 /** State of the noise generator; fixed seed, so every run sends the same signal. */
 static uint32_t gLcg = 0x12345678u;
@@ -148,6 +159,97 @@ static OSStatus IOProc(AudioObjectID dev, const AudioTimeStamp *now,
     }
     gStarted = 1;
     return noErr;
+}
+
+/**
+ * Slot of the line check plan a frame belongs to.
+ *
+ * @param frame  Frames since the first output frame.
+ * @param inSlot Receives the seconds into the slot.
+ * @return Output pair 0..CHECK_PAIRS-1, or -1 outside the plan.
+ */
+static int CheckSlot(double frame, double *inSlot)
+{
+    double t = frame / gRate - CHECK_SETTLE;
+    int pair = (int)floor(t / CHECK_SLOT);
+    *inSlot = t - pair * CHECK_SLOT;
+    return t >= 0 && pair < CHECK_PAIRS ? pair : -1;
+}
+
+/**
+ * Device IOProc for --check: plays the sine on each output pair in turn and
+ * keeps the peak of every input channel per pair. Inputs are read from 50 ms
+ * to 350 ms into a slot, so latency cannot shift a sine into the wrong slot.
+ * Sets gDone after the plan.
+ *
+ * @param dev     Device (unused).
+ * @param now     Current time (unused).
+ * @param inData  Recorded input, CH interleaved channels.
+ * @param inTime  Sample time of the first input frame.
+ * @param outData Output buffer to fill, CH interleaved channels.
+ * @param outTime Sample time of the first output frame.
+ * @param ctx     Client data (unused).
+ * @return Always noErr.
+ */
+static OSStatus CheckProc(AudioObjectID dev, const AudioTimeStamp *now,
+                          const AudioBufferList *inData, const AudioTimeStamp *inTime,
+                          AudioBufferList *outData, const AudioTimeStamp *outTime, void *ctx)
+{
+    (void)dev; (void)now; (void)ctx;
+    double tin = inTime->mSampleTime, tout = outTime->mSampleTime, inSlot;
+    if (gBase < 0) gBase = tout;
+    if (outData->mNumberBuffers) {
+        float *o = outData->mBuffers[0].mData;
+        UInt32 n = outData->mBuffers[0].mDataByteSize / (CH * sizeof(float));
+        memset(o, 0, outData->mBuffers[0].mDataByteSize);
+        for (UInt32 i = 0; i < n; i++) {
+            double frame = tout - gBase + i;
+            int pair = CheckSlot(frame, &inSlot);
+            if (pair < 0 || inSlot >= 0.4) continue;
+            float v = (float)(gLevel * sin(2 * M_PI * F_SINE * frame / gRate));
+            o[i * CH + pair * 2] = v;
+            o[i * CH + pair * 2 + 1] = v;
+        }
+        if (tout - gBase > (CHECK_SETTLE + CHECK_PAIRS * CHECK_SLOT + 0.1) * gRate) gDone = 1;
+    }
+    if (inData->mNumberBuffers) {
+        const float *in = inData->mBuffers[0].mData;
+        UInt32 m = inData->mBuffers[0].mDataByteSize / (CH * sizeof(float));
+        for (UInt32 j = 0; j < m; j++) {
+            int pair = CheckSlot(tin - gBase + j, &inSlot);
+            if (pair < 0 || inSlot < 0.05 || inSlot >= 0.35) continue;
+            for (int c = 0; c < CH; c++)
+                if (fabsf(in[j * CH + c]) > gCheckPeak[pair][c]) gCheckPeak[pair][c] = fabsf(in[j * CH + c]);
+        }
+    }
+    return noErr;
+}
+
+/**
+ * Runs the line check and prints, per output pair, the loudest input pair:
+ * "check out 1-2 -> in 5-6  -14.0 dBFS", or "-> none" below -40 dBFS.
+ *
+ * @return 0, or 1 if IO cannot start.
+ */
+static int Check(void)
+{
+    AudioDeviceIOProcID proc = NULL;
+    if (AudioDeviceCreateIOProcID(gDev, CheckProc, NULL, &proc) || AudioDeviceStart(gDev, proc)) {
+        fprintf(stderr, "cannot start IO\n");
+        return 1;
+    }
+    while (!gDone) usleep(50000);
+    AudioDeviceStop(gDev, proc);
+    AudioDeviceDestroyIOProcID(gDev, proc);
+
+    for (int p = 0; p < CHECK_PAIRS; p++) {
+        int best = 0;
+        for (int c = 1; c < CH; c++) if (gCheckPeak[p][c] > gCheckPeak[p][best]) best = c;
+        double db = 20 * log10(gCheckPeak[p][best] + 1e-12);
+        if (db > -40) printf("check out %d-%d -> in %d-%d  %.1f dBFS\n", p * 2 + 1, p * 2 + 2, best / 2 * 2 + 1, best / 2 * 2 + 2, db);
+        else printf("check out %d-%d -> none  %.1f dBFS\n", p * 2 + 1, p * 2 + 2, db);
+    }
+    return 0;
 }
 
 /**
@@ -384,18 +486,22 @@ static void Dropouts(size_t from, size_t to, long lag)
  * Sets the device's sample rate (waiting up to 4 s for it to apply) and buffer
  * size, plays and records the whole signal, then analyses the recording.
  * --seconds is raised to at least 19 s so every signal section fits.
+ * --check runs the line check instead (see Check()).
  *
  * @param argc Argument count.
  * @param argv Options as "--name value" pairs (see file header).
  * @return 0 on success, 1 if the device is missing, the rate cannot be set or
- *         IO cannot start, 2 for an unknown option or bad channel.
+ *         IO cannot start, 2 for an unknown option, a missing value or bad channel.
  */
 int main(int argc, char **argv)
 {
     UInt32 buffer = 64;
     double seconds = 30, levelDb = -12;
     const char *wav = NULL;
-    for (int i = 1; i + 1 < argc; i += 2) {
+    int check = 0;
+    for (int i = 1; i < argc; i += 2) {
+        if (!strcmp(argv[i], "--check")) { check = 1; i--; continue; }   // the only flag without a value
+        if (i + 1 >= argc) { fprintf(stderr, "missing value for %s\n", argv[i]); return 2; }
         if (!strcmp(argv[i], "--out")) gOut = atoi(argv[i + 1]) - 1;
         else if (!strcmp(argv[i], "--in")) gIn = atoi(argv[i + 1]) - 1;
         else if (!strcmp(argv[i], "--buffer")) buffer = (UInt32)atoi(argv[i + 1]);
@@ -433,6 +539,7 @@ int main(int argc, char **argv)
     AudioObjectPropertyAddress oa = { kAudioDeviceProcessorOverload,
         kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     AudioObjectAddPropertyListener(gDev, &oa, Overload, NULL);
+    if (check) return Check();
 
     gTotal = (size_t)(seconds * gRate);
     gRef = calloc(gTotal, sizeof(float));

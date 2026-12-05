@@ -6,6 +6,9 @@
 | Missing from the menu-bar Sound list | Select it in System Settings → Sound → Output. |
 | No MIDI ports | Check Login Items permission and `launchctl print "gui/$(id -u)/de.hn-worx.a8dj.midid"`; log out and back in. |
 | MIDI ports exist but no data | Check the DIN cable direction; run `a8dj-ctl midiloop` with OUT cabled to IN. `a8dj-ctl status` shows `ep1Packets` and `midiIn`/`midiOut`. |
+| MIDI ports exist but no data in one direction | `a8dj-ctl midi` shows whether MIDI In or MIDI Out is switched off (settings, Device tab, or `a8dj-ctl midi in|out on`). |
+| SysEx dump or long MIDI burst incomplete | The device loses bytes in bursts it gets faster than it plays them out (about 1.3 KB/s). Run `a8dj-ctl midiburst 3` with OUT cabled to IN; if it fails, lower the brake, e.g. `a8dj-ctl midirate 900`. |
+| Notes hanging on a synth | Settings, Device tab: MIDI panic, or `a8dj-ctl panic`. |
 | New device name not shown | The name applies once no app uses the device. Check `a8dj-ctl name`; restart the DAW if it still shows the old name. Some hosts save the selection by name and ask once for the device again. |
 | Input mode does not switch | `a8dj-ctl get` must show `known 1`; the front-panel switch may be locked (`lock 1`). |
 | Dropouts | First check `a8dj-ctl status` for `foreignClients` (the menu bar dot turns yellow <img src="assets/dot-yellow.svg" width="12" height="12" alt="yellow"> and the menu names them): programs that open USB devices, such as Chrome (WebUSB/WebHID/Web MIDI) or UA Connect, delay the audio packets. Measured: with Chrome running every profile drops out, without it `low` ran 5 minutes clean. Quit them. Otherwise increase the DAW buffer, or `bash scripts/set-latency.sh low` (or `safe`); applies once no app uses the device. |

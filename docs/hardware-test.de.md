@@ -22,7 +22,7 @@ Kabel: MIDI OUT → MIDI IN, Ausgang A 1/2 → Eingang C 5/6, Ausgang B 3/4 → 
 make hwtest
 ```
 
-Prüft MIDI ohne Audio, dann je Strecke Latenz, Pegel und Aussetzer, mit MIDI-Loop während des Audiostroms. Am Ende `all checks passed` oder die Zahl der Fehler. Er deckt die Schritte 6, 9 und 11 ab.
+Beginnt mit einem Line-Check von etwa 3 s: Fehlt ein Kabel oder steckt es falsch, nennt er das Kabel und bricht ab. Danach prüft er MIDI ohne Audio, dann je Strecke Latenz, Pegel und Aussetzer, mit MIDI-Loop während des Audiostroms. Am Ende `all checks passed` oder die Zahl der Fehler. Er deckt die Schritte 6, 9 und 11 ab.
 
 ## Benchmark
 
@@ -45,6 +45,8 @@ Misst `fast`, `low`, `mid` und bei Bedarf Zwischenstufen und `safe`, bestätigt 
 | 4 | `a8dj-ctl set mode=phono`, dann `mode=tc-cd`, dann `mode=tc-vinyl` | LED wechselt jeweils. **Notieren:** Wechseln A und B gemeinsam oder nur einer? |
 | 5 | `a8dj-ctl set lock=1`, dann Schalter am Gerät drücken | Modus bleibt (Schalter gesperrt). Danach `a8dj-ctl set lock=0` |
 | 6 | MIDI-Kabel von MIDI OUT nach MIDI IN, **keine** Audio-App offen: `a8dj-ctl midiloop` | `midiloop: 10/10 notes came back` |
+| 6a | Gleiches Kabel: `a8dj-ctl midiburst 3` | `midiburst: 6336/6336 messages`, etwa 11 s. Mit `a8dj-ctl midirate 0` (Bremse aus) sind sporadische Verluste von etwa 100 Bytes zu erwarten; danach `a8dj-ctl midirate default` |
+| 6b | `a8dj-ctl midi out off`, 2 s warten, `a8dj-ctl midiloop`; dann `a8dj-ctl midi out on`, 2 s warten, `a8dj-ctl midiloop` | 0/10, dann 10/10; die Ports bleiben in Traktor sichtbar |
 | 7 | Gerät ab- und wieder anstecken, `a8dj-ctl get` | Der zuletzt gesetzte Modus ist wieder aktiv |
 | 8 | Traktor starten, Deck spielen lassen, `a8dj-ctl set mode=phono` und zurück | **Notieren:** hörbares Knacken oder Aussetzer? |
 | 9 | Während Traktor läuft: `a8dj-ctl midiloop` | 10/10 (MIDI während Audio) |
@@ -55,6 +57,25 @@ Misst `fast`, `low`, `mid` und bei Bedarf Zwischenstufen und `safe`, bestätigt 
 | 14 | Schritte 1–7 und 11 auf dem Intel-Mac mit Big Sur wiederholen | wie oben |
 | 15 | Traktor beenden, dann Modus-Schalter am Gerät drücken, 2 s warten, `a8dj-ctl get` | Der am Gerät gewählte Modus bleibt (wird nicht zurückgesetzt) |
 | 16 | `a8dj-ctl set mode=phono`, dann `sudo killall coreaudiod`, 5 s warten, `a8dj-ctl get`; zusätzlich `ls -l /Users/Shared/hn-audio8dj.state` | `mode 2`; die Datei existiert (sonst zeigt `bash scripts/set-latency.sh show` „state-file-not-writable“) |
+
+## Teststand 0.3.1
+
+Stand 2026-12-05, auf dem M3 mit macOS 15 und Profil `low`. Auf dem Intel-Mac noch nicht getestet.
+
+| Funktion | Getestet | Ergebnis |
+|---|---|---|
+| `make hwtest` mit Line-Check und MIDI-Burst | ja | alle Checks PASS, 0 Aussetzer, 0 Resyncs |
+| Line-Check mit fehlendem Kabel (Ausgang B abgezogen) | ja | nennt Kabel und richtige Buchse, bricht ab |
+| `a8dj-ctl midiburst 3` | ja | 6336/6336, 10,8 s |
+| MIDI Out aus/an (`midiloop`) | ja | 0/10, danach 10/10 |
+| MIDI-Panic über `a8dj-ctl panic` | ja | 4304 Bytes hin und zurück, nichts verloren |
+| Button „MIDI panic“ in der App | ja | kein Fehler |
+| MIDI-Panic aus der DAW (Logic, Traktor) | nein | |
+| MIDI In aus/an | nein | |
+| Gehaltene Noten enden beim Abschalten von MIDI Out | nein | |
+| Ports bleiben in Traktor sichtbar, solange abgeschaltet | nein | |
+| `a8dj-ctl midirate 0` als Gegenprobe | nein | |
+| Multicore-Kabel ([Bauanleitung](multicore-cable.de.md)) | nein | Farben am Interface nicht geprüft |
 
 ## Ergebnisse
 

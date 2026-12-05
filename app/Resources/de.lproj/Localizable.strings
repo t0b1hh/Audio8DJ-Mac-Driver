@@ -1,4 +1,11 @@
 /* German UI texts of the menu bar app; the key is the English text (app/Sources/Localization.swift). */
+"Could not send the MIDI panic: %@" = "MIDI-Panic konnte nicht gesendet werden: %@";
+"Could not send the MIDI panic: the MIDI agent is not running." = "MIDI-Panic konnte nicht gesendet werden: Der MIDI-Agent läuft nicht.";
+"MIDI" = "MIDI";
+"MIDI In (device to apps)" = "MIDI In (Gerät zu den Apps)";
+"MIDI Out (apps to device)" = "MIDI Out (Apps zum Gerät)";
+"MIDI panic" = "MIDI-Panic";
+"Switching applies within about 2 s; the ports stay visible in apps. Panic ends all notes on the device connected to MIDI Out, also while MIDI Out is off." = "Umschalten wirkt nach etwa 2 s, die Ports bleiben in den Apps sichtbar. Panic beendet alle Noten am Gerät an MIDI Out, auch wenn MIDI Out aus ist.";
 "⚠︎ %@ is accessing the device (dropouts possible)" = "⚠︎ %@ greift auf das Gerät zu (Aussetzer möglich)";
 "%@ could not be written: %@" = "%@ konnte nicht geschrieben werden: %@";
 "a8dj-loopback not found: %@" = "a8dj-loopback nicht gefunden: %@";

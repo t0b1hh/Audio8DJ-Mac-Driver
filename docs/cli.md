@@ -14,6 +14,11 @@ Exit codes of `a8dj-ctl`: 0 success, 1 device, property or file error, 2 usage e
 | `a8dj-ctl set KEY=VALUE …` | Change controls: `mode=tc-vinyl\|tc-cd\|phono`, `liftVinyl=0\|1`, `liftCdLine=0\|1`, `liftPhono=0\|1`, `lock=0\|1`. `mode` alone also applies the ground lift preset of that mode |
 | `a8dj-ctl watch` | Prints the controls whenever they change (front-panel switch, app), until Ctrl-C |
 | `a8dj-ctl midiloop` | MIDI loopback test: cable MIDI OUT to MIDI IN; sends ten notes and counts how many come back. Needs no audio app |
+| `a8dj-ctl midiburst [N]` | MIDI burst test, same cable: sends the MIDI panic message (4.3 KB) N times (1–10) at once and checks that every message comes back in order. The output brake (`midirate`) paces it. Exit code 1 on loss |
+| `a8dj-ctl midi` | Shows MIDI In, MIDI Out and the output brake |
+| `a8dj-ctl midi in\|out on\|off` | Stops or resumes one direction (`midi_in=0` / `midi_out=0` in the config). The ports stay visible in apps, so mappings and routing are kept. Switching off ends notes still held; applies within 2 s |
+| `a8dj-ctl midirate [N\|default]` | Shows or sets the MIDI output brake in bytes/s (`midi_out_rate`): `0` = off, otherwise 600–3000, default 1200. The device plays MIDI out at about 1.3 KB/s and loses bytes in longer bursts it gets faster; single messages are never delayed |
+| `a8dj-ctl panic` | MIDI panic: all notes off, sustain off, all sound off and reset controllers on all 16 channels of the device at MIDI OUT, also while MIDI Out is off. Exit code 1 if the MIDI agent is not running |
 | `a8dj-ctl usb` | USB interfaces and endpoints per alt setting; read-only, does not open the device |
 | `a8dj-ctl name` | Shows the device name and serial number |
 | `a8dj-ctl name "A8 Live"` | Names the connected device (by serial number); `""` removes its own name |
@@ -58,7 +63,7 @@ The loopback test of the app, `a8dj-benchmark` and `make hwtest` use the same tw
 
 <img src="assets/loopback-cabling.svg" width="560" alt="Loopback cabling: output A 1/2 to input C 5/6, output B 3/4 to input D 7/8, all other sockets empty">
 
-Output A 1/2 goes to input C 5/6, output B 3/4 to input D 7/8. The `quick` and `simple` benchmark use only B to D. (1) The MIDI cable is needed only by `make hwtest` and `a8dj-ctl midiloop`.
+Output A 1/2 goes to input C 5/6, output B 3/4 to input D 7/8. The `quick` and `simple` benchmark use only B to D. (1) The MIDI cable is needed only by `make hwtest` and `a8dj-ctl midiloop`/`midiburst`.
 
 ## a8dj-loopback
 
@@ -67,7 +72,10 @@ Measures through a physical cable from an output pair to an input pair: round-tr
 ```
 a8dj-loopback [--out 7] [--in 7] [--buffer 64] [--seconds 30]
               [--rate 48000] [--level -12] [--wav file.raw]
+a8dj-loopback --check
 ```
+
+`--check` is a line check of about 1.5 s: a short sine on output 1/2, then 3/4, and per output the input pair it arrives on (`check out 1-2 -> in 5-6  -14.0 dBFS`, or `-> none` below -40 dBFS). `make hwtest` runs it first.
 
 Channels are 1-based; the pair `n`, `n+1` is used. Example for a cable from output A (1/2) to input C (5/6):
 
@@ -117,4 +125,4 @@ The profile is written to `/Users/Shared/audio8dj.conf` (through `a8dj-ctl laten
 
 ## Hardware self-test (source tree)
 
-With loopback cables (MIDI OUT to IN, output A to input C, output B to input D), `make hwtest` checks MIDI without audio, both audio routes (level, round trip, dropouts) and MIDI during streaming. See [hardware-test.md](hardware-test.md).
+With loopback cables (MIDI OUT to IN, output A to input C, output B to input D), `make hwtest` first checks the cabling, then MIDI without audio, both audio routes (level, round trip, dropouts) and MIDI during streaming. See [hardware-test.md](hardware-test.md).

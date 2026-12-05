@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470">
+  <title>Multicore cable: Player L/R split to mixer TT/CD and Audio 8 DJ IN; Audio 8 DJ OUT to mixer Line/In</title>
+  <style>
+    text { font-family: -apple-system, Helvetica, Arial, sans-serif; fill: #24292f; }
+    .lbl { font-size: 13px; }
+    .small { font-size: 11px; fill: #57606a; }
+    .head { font-size: 15px; font-weight: bold; }
+    .pinlbl { font-size: 12px; font-weight: bold; }
+    .w-in { stroke: #1f6f8b; stroke-width: 2.5; fill: none; }
+    .w-out { stroke: #c2571a; stroke-width: 2.5; fill: none; }
+    .w-gnd { stroke: #6f7a74; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .body { fill: #f6f8fa; stroke: #24292f; stroke-width: 1.5; }
+    .node { fill: #24292f; }
+  </style>
+  <rect x="0.5" y="0.5" width="959" height="469" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+
+                <text class="head" x="40" y="34">Mixer side</text>
+                <text class="head" x="920" y="34" text-anchor="end">Audio 8 DJ, Ch. A / Ch. B</text>
+
+                <!-- Player TT/CD: female -->
+                <g>
+                    <rect class="body" x="40" y="66" width="120" height="28" rx="4"/>
+                    <circle cx="146" cy="80" r="7" fill="#ffffff" stroke="#24292f"/>
+                    <text class="lbl" x="52" y="85">Player L</text>
+                    <rect class="body" x="40" y="116" width="120" height="28" rx="4"/>
+                    <circle cx="146" cy="130" r="7" fill="#c8302c" stroke="#24292f"/>
+                    <text class="lbl" x="52" y="135">Player R</text>
+                    <text class="small" x="40" y="160">jack · turntable</text>
+                </g>
+                <!-- Mixer TT/CD: male -->
+                <g>
+                    <rect class="body" x="40" y="196" width="120" height="28" rx="4"/>
+                    <circle cx="146" cy="210" r="7" fill="#ffffff" stroke="#24292f"/>
+                    <text class="lbl" x="52" y="215">TT/CD L</text>
+                    <rect class="body" x="40" y="246" width="120" height="28" rx="4"/>
+                    <circle cx="146" cy="260" r="7" fill="#c8302c" stroke="#24292f"/>
+                    <text class="lbl" x="52" y="265">TT/CD R</text>
+                    <text class="small" x="40" y="290">plug · mixer phono in</text>
+                </g>
+                <!-- Mixer Line/In: male -->
+                <g>
+                    <rect class="body" x="40" y="346" width="120" height="28" rx="4"/>
+                    <circle cx="146" cy="360" r="7" fill="#ffffff" stroke="#24292f"/>
+                    <text class="lbl" x="52" y="365">Line/In L</text>
+                    <rect class="body" x="40" y="396" width="120" height="28" rx="4"/>
+                    <circle cx="146" cy="410" r="7" fill="#c8302c" stroke="#24292f"/>
+                    <text class="lbl" x="52" y="415">Line/In R</text>
+                    <text class="small" x="40" y="440">plug · mixer line in</text>
+                </g>
+
+                <!-- Interface IN / OUT: male -->
+                <g>
+                    <rect class="body" x="800" y="66" width="120" height="28" rx="4"/>
+                    <circle cx="814" cy="80" r="7" fill="#1d1d1d" stroke="#24292f"/>
+                    <text class="lbl" x="830" y="85">IN L</text>
+                    <rect class="body" x="800" y="116" width="120" height="28" rx="4"/>
+                    <circle cx="814" cy="130" r="7" fill="#c8302c" stroke="#24292f"/>
+                    <text class="lbl" x="830" y="135">IN R</text>
+                    <text class="small" x="920" y="160" text-anchor="end">plug · INPUT</text>
+                    <rect class="body" x="800" y="346" width="120" height="28" rx="4"/>
+                    <circle cx="814" cy="360" r="7" fill="#ffffff" stroke="#24292f"/>
+                    <text class="lbl" x="830" y="365">OUT L</text>
+                    <rect class="body" x="800" y="396" width="120" height="28" rx="4"/>
+                    <circle cx="814" cy="410" r="7" fill="#e6b800" stroke="#24292f"/>
+                    <text class="lbl" x="830" y="415">OUT R</text>
+                    <text class="small" x="920" y="440" text-anchor="end">plug · OUTPUT</text>
+                </g>
+
+                <!-- wires -->
+                <path class="w-in" d="M153 80 H807"/>
+                <path class="w-in" d="M153 130 H807"/>
+                <path class="w-in" d="M320 80 V210 H153"/>
+                <path class="w-in" d="M370 130 V260 H153"/>
+                <circle class="node" cx="320" cy="80" r="5"/>
+                <circle class="node" cx="370" cy="130" r="5"/>
+                <text class="small" x="328" y="70">split L</text>
+                <text class="small" x="378" y="120">split R</text>
+                <path class="w-out" d="M807 360 H153"/>
+                <path class="w-out" d="M807 410 H153"/>
+                <text class="small" x="480" y="350" text-anchor="middle">level: line</text>
+                <text class="small" x="580" y="70" text-anchor="middle">level: phono, or line (CD)</text>
+            </svg>

@@ -1,6 +1,6 @@
 # Backlog: offene Kleinigkeiten
 
-Stand: 2026-12-04. Hier sammeln sich die Reste der abgeschlossenen Pläne in `PLAN/done/`, damit kein Plan nur wegen eines offenen Tests liegen bleibt. Größere Vorhaben behalten ihren eigenen Plan (siehe unten).
+Stand: 2026-12-05. Hier sammeln sich die Reste der abgeschlossenen Pläne in `PLAN/done/`, damit kein Plan nur wegen eines offenen Tests liegen bleibt. Größere Vorhaben behalten ihren eigenen Plan (siehe unten).
 
 Status: ✅ erledigt · ⏳ in Arbeit / umgesetzt, Test offen · 🟡 offen. Wer: **U** = User (Hardware, Apps), **C** = Claude (Code, Doku). Erledigte Zeilen bleiben stehen, bis der nächste Plan sie aufräumt.
 
@@ -11,7 +11,7 @@ Gerät: **A8** = Audio 8 DJ (1. Gen., caiaq, PID `1978`), der einzige Treiber he
 | 1 | 🟡 | Code | A8 | Toten Code entfernen | `kBoxUID` (`plugin/Audio8DJ.c`), `publishTick`, `dllB`, `dllC` in `g` und das unerreichbare `case 192000` in `RateCode` (`plugin/usb_engine.c`). Code 3 für 192 kHz im Doc-Kommentar von `RateCode` festhalten. Kein neuer Test, Build und Tests bleiben grün. | C | cleanup #2 |
 | 2 | 🟡 | Code | A8 | Profil-Werte nur an einer Stelle | `ConfigFile.swift` (`profile(_:)`) hat eine eigene Kopie der Preset-Werte aus `usb_engine.c` `ApplyPreset`; beim Ändern eines Presets müssen beide angepasst werden. Mindestens ein Test, der beide vergleicht. | C | benchmark, „Gefunden“ |
 | 3 | 🟡 | Messung | A8 | `fast` nach Reboot | `fast` nach einem Neustart 5 min messen (`a8dj-loopback` oder `a8dj-benchmark --mode quick`). | U | cleanup |
-| 4 | ⏳ | Hardware-Test | A8 | `make hwtest` mit `low` grün | Ohne Chrome, UA Connect und Video-Tabs im Browser. 2026-12-04 auf dem M3 noch Resyncs (19 / 4 pro Route); ein Firefox-Tab mit Video war ein Störer. | U | cleanup |
+| 4 | ✅ | Hardware-Test | A8 | `make hwtest` mit `low` grün | Ohne Chrome, UA Connect und Video-Tabs im Browser. 2026-12-04 auf dem M3 noch Resyncs (19 / 4 pro Route); ein Firefox-Tab mit Video war ein Störer. 2026-12-05 auf dem M3 alle Checks PASS, 0 Resyncs. | U | cleanup |
 | 5 | 🟡 | Hardware-Test | A8 | Intel-Mac mit Big Sur | Schritte 1–7 und 11 aus `docs/hardware-test.md` auf macOS 11. Bisher nur Intel mit Sequoia getestet. | U | cleanup, design #6, plan Task 7 |
 | 6 | 🟡 | Hardware-Analyse | A8 | A/B getrennt schaltbar? | Gilt der Eingangsmodus (Byte 0) für A und B gemeinsam? Falls getrennt möglich, bekommt jede Seite eine eigene Auswahl. Hardware-Test Schritt 4. | U | design #1 |
 | 7 | 🟡 | Hardware-Analyse | A8, später A4 | Moduswechsel beim Streaming | Knackt oder bricht der Ton ab, wenn der Modus während des Streamings wechselt? Falls ja, warnt die App. Hardware-Test Schritt 8. | U | design #3 |

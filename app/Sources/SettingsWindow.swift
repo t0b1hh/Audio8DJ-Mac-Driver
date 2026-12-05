@@ -21,6 +21,8 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     /// Boolean control keys with their checkbox titles.
     private static let lifts = [("liftVinyl", L("Ground lift for TC vinyl")), ("liftCdLine", L("Ground lift for TC CD/line")),
                                 ("liftPhono", L("Ground lift for phono")), ("lock", L("Lock the front-panel switch"))]
+    /// MIDI direction config keys (a8dj-midid) with their checkbox titles.
+    private static let midiSwitches = [("midi_in", L("MIDI In (device to apps)")), ("midi_out", L("MIDI Out (apps to device)"))]
     /// LaunchAgent that starts the app at login; its presence is the checkbox state.
     private static let agentPath = NSHomeDirectory() + "/Library/LaunchAgents/de.hn-worx.a8dj.app.plist"
     /// Info.plist of the installed driver bundle (scripts/package.py).
@@ -46,6 +48,8 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     private var pages: [NSStackView] = []
     /// Checkboxes by control key.
     private var checks: [String: NSButton] = [:]
+    /// MIDI direction checkboxes by config key.
+    private var midiChecks: [String: NSButton] = [:]
     /// Text fields by latency key; empty means the driver default.
     private var fields: [String: NSTextField] = [:]
     /// Preset menu: ``ConfigFile/presets`` plus ``custom``.
@@ -98,6 +102,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         if firstShow { build() }
         loadName()
         loadLatency()
+        loadMidi()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         refresh()
@@ -134,6 +139,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         let status = driver.status() ?? [:]
         let serial = status["connected"] as? Bool == true ? status["serial"] as? String ?? "" : ""
         if serial != nameSerial { loadName() }
+        loadMidi()
         let value = { (key: String) in (status[key] as? Int).map(String.init) ?? "–" }
         let yes = { (key: String, on: String, off: String) in status[key] as? Bool == true ? on : off }
         diagnostics.stringValue = [
@@ -180,6 +186,16 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             checks[key] = check
             device.addArrangedSubview(check)
         }
+
+        device.addArrangedSubview(heading(L("MIDI")))
+        for (key, title) in Self.midiSwitches {
+            let check = NSButton(checkboxWithTitle: title, target: self, action: #selector(toggleMidi(_:)))
+            check.identifier = NSUserInterfaceItemIdentifier(key)
+            midiChecks[key] = check
+            device.addArrangedSubview(check)
+        }
+        device.addArrangedSubview(NSButton(title: L("MIDI panic"), target: self, action: #selector(sendPanic)))
+        device.addArrangedSubview(note(L("Switching applies within about 2 s; the ports stay visible in apps. Panic ends all notes on the device connected to MIDI Out, also while MIDI Out is off.")))
 
         let latency = column()
         profile.addItems(withTitles: ConfigFile.presets + [Self.custom])
@@ -324,6 +340,42 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         guard let key = sender.identifier?.rawValue else { return }
         if driver.setControl([key: sender.state == .on]) != noErr { NSSound.beep() }
         refresh()
+    }
+
+    /// Sets the MIDI checkboxes from the config file.
+    private func loadMidi() {
+        let text = ConfigFile.load().text
+        for (key, check) in midiChecks { check.state = ConfigFile.midiOff(key, in: text) ? .off : .on }
+    }
+
+    /// Writes a MIDI checkbox change to the config file; a8dj-midid applies it within 2 s.
+    ///
+    /// - Parameter sender: Checkbox whose identifier is the config key.
+    @objc private func toggleMidi(_ sender: NSButton) {
+        guard let key = sender.identifier?.rawValue else { return }
+        do {
+            try ConfigFile.saveMidi(key, on: sender.state == .on)
+        } catch {
+            loadMidi()
+            alert(String(format: L("%@ could not be written: %@"), ConfigFile.path, error.localizedDescription))
+        }
+    }
+
+    /// Sends the MIDI panic through `a8dj-ctl panic`; shows an alert if the MIDI agent is not running.
+    @objc private func sendPanic() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/local/bin/a8dj-ctl")
+        process.arguments = ["panic"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            alert(String(format: L("Could not send the MIDI panic: %@"), error.localizedDescription))
+            return
+        }
+        if process.terminationStatus != 0 { alert(L("Could not send the MIDI panic: the MIDI agent is not running.")) }
     }
 
     /// Fills the name field for the connected device from the config file.

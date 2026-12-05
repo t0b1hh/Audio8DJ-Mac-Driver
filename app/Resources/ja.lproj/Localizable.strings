@@ -1,4 +1,11 @@
 /* Japanese UI texts of the menu bar app; the key is the English text (app/Sources/Localization.swift). Machine translation, needs review by a native speaker. */
+"Could not send the MIDI panic: %@" = "MIDIパニックを送信できませんでした: %@";
+"Could not send the MIDI panic: the MIDI agent is not running." = "MIDIパニックを送信できませんでした: MIDIエージェントが動作していません。";
+"MIDI" = "MIDI";
+"MIDI In (device to apps)" = "MIDI In（デバイス→アプリ）";
+"MIDI Out (apps to device)" = "MIDI Out（アプリ→デバイス）";
+"MIDI panic" = "MIDIパニック";
+"Switching applies within about 2 s; the ports stay visible in apps. Panic ends all notes on the device connected to MIDI Out, also while MIDI Out is off." = "切り替えは約2秒で反映され、ポートはアプリに表示されたままです。パニックはMIDI Outに接続した機器のすべてのノートを止めます（MIDI Outがオフでも有効）。";
 "⚠︎ %@ is accessing the device (dropouts possible)" = "⚠︎ %@ がデバイスにアクセスしています（音切れの可能性）";
 "%@ could not be written: %@" = "%@ に書き込めませんでした: %@";
 "a8dj-loopback not found: %@" = "a8dj-loopback が見つかりません: %@";
