@@ -1,0 +1,47 @@
+name: Release
+# Pushing a tag vX.Y.Z builds, tests and packages on a clean runner, then
+# publishes a GitHub Release with the ZIP, the pkg and SHA256SUMS.txt.
+# Release notes are the CHANGELOG section of that version.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Check tag against VERSION
+        run: |
+          version=$(cat VERSION)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "tag $GITHUB_REF_NAME does not match VERSION $version" >&2
+              exit 1
+          fi
+      - run: make release
+      - name: Release notes from CHANGELOG
+        run: |
+          awk -v v="$(cat VERSION)" '
+              index($0, "## [" v "]") == 1 { on = 1; next }
+              on && /^## \[/ { exit }
+              on { print }
+          ' CHANGELOG.md >notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+              echo "no CHANGELOG section for $(cat VERSION)" >&2
+              exit 1
+          fi
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          gh release create "$GITHUB_REF_NAME" \
+              "dist/hnAudio8DJ-$version.zip" \
+              "dist/hnAudio8DJ-$version-unsigned.pkg" \
+              dist/SHA256SUMS.txt \
+              --title "hn Audio 8 DJ $version" \
+              --notes-file notes.md

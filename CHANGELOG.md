@@ -17,6 +17,8 @@
 - Self-test: waits up to 5 s for a running audio stream to stop (with a note) before the MIDI-only check, so back-to-back runs no longer fail with `streaming is 1, expected 0`.
 - Documentation: the README compares the driver with OpenA8DJ.
 - Documentation: tested on a late 2013 Intel MacBook Pro (`make hwtest` passes; `mid` recommended for older Intel Macs, `low` has sporadic resyncs there).
+- Documentation: build guide for the Traktor Scratch multicore cable (`docs/multicore-cable.md`, en/de) and a test status table for 0.3.1 in `docs/hardware-test.md`.
+- Release: pushing a tag `vX.Y.Z` builds, tests and publishes a GitHub Release with the ZIP, the pkg and `SHA256SUMS.txt` (`.github/workflows/release.yml`); the release notes are the CHANGELOG section of that version.
 
 ## [0.3.0]
 
