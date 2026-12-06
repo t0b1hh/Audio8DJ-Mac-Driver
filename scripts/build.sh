@@ -8,9 +8,15 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# One build number (local time, YYMMDDHHMM) for driver and app, so the app's
+# App tab shows the same build for both.
+export A8DJ_BUILD=${A8DJ_BUILD:-$(date +%y%m%d%H%M)}
+
 sh plugin/build.sh
 
 mkdir -p build/bin
+
+echo "building tools and app (may take several minutes on older systems)..."
 
 for name in a8dj-midid a8dj-audio a8dj-loopback a8dj-ctl; do
     case "$name" in
@@ -29,3 +35,5 @@ for name in a8dj-midid a8dj-audio a8dj-loopback a8dj-ctl; do
 done
 
 bash scripts/build-app.sh
+
+echo "built: $(pwd)/build"

@@ -1,6 +1,6 @@
 # Plan: App-Sprache einstellbar (DE/EN/JA)
 
-Stand: 2026-12-01, Branch `hn/0.3.0`. Umgesetzt, Test der App auf dem Gerät offen. Umsetzung per TDD, ein Commit pro Schritt, danach `make test`, `make release`.
+Stand: 2026-12-01, Branch `hn/0.3.0`. ✅ Umgesetzt; ✅ Sprachwechsel auf dem Gerät getestet (2026-12-04). Gegenlesen des Japanischen: [`backlog.md`](../backlog.md) #20. Umsetzung per TDD, ein Commit pro Schritt, danach `make test`, `make release`.
 
 ## Ziel
 
@@ -19,22 +19,22 @@ Stand: 2026-12-01, Branch `hn/0.3.0`. Umgesetzt, Test der App auf dem Gerät off
 
 ## Schritte
 
-1. **Test zuerst** (`tests/localization_test.swift`, im tests-Makefile):
+1. ✅ **Test zuerst** (`tests/localization_test.swift`, im tests-Makefile):
    - Liest alle `L("…")`-Schlüssel aus `app/Sources/*.swift`.
    - Prüft, dass `de.lproj` und `ja.lproj` genau diese Schlüssel enthalten, keiner fehlt und keiner übrig ist.
    - Prüft, dass jede Übersetzung dieselben Format-Platzhalter (`%@`, `%d`) in derselben Reihenfolge hat wie ihr Schlüssel.
    - RED: Die Sprachdateien fehlen.
-2. **Texte umstellen:**
+2. ✅ **Texte umstellen:**
    - `StatusMenu.swift`, `SettingsWindow.swift` und `DriverClient.foreignWarning` bekommen englische Schlüssel über `L()`.
    - `de.lproj` übernimmt die heutigen deutschen Texte.
    - `driver_client_test` prüft die Warnung künftig auf Englisch, denn ohne Bundle gilt der Rückfall.
-3. **Japanisch:** `ja.lproj` übersetze ich selbst. Das sollte jemand mit Japanisch-Kenntnissen gegenlesen, das steht dann im Commit und in der README.
-4. **Sprachmenü:**
+3. ✅ **Japanisch:** `ja.lproj` übersetze ich selbst. Das sollte jemand mit Japanisch-Kenntnissen gegenlesen, das steht dann im Commit und in der README.
+4. ✅ **Sprachmenü:**
    - Popup im Settings-Fenster im Bereich „Allgemein“, bei der Option „Beim Anmelden starten“.
    - Die Logik (Auswahl ↔ `AppleLanguages`) ist eine kleine reine Funktion mit Test.
    - Neustart über `Process` und `/usr/bin/open -n`.
-5. **Build:** `scripts/build-app.sh` kopiert `app/Resources/*.lproj` nach `Contents/Resources`. `tests/package_test.py` prüft, dass die drei `.lproj` im pkg liegen.
-6. **Doku:** README (en, de, ja) bekommt einen Satz zur Sprachwahl, dazu ein CHANGELOG-Eintrag unter 0.3.0.
+5. ✅ **Build:** `scripts/build-app.sh` kopiert `app/Resources/*.lproj` nach `Contents/Resources`. `tests/package_test.py` prüft, dass die drei `.lproj` im pkg liegen.
+6. ✅ **Doku:** README (en, de, ja) bekommt einen Satz zur Sprachwahl, dazu ein CHANGELOG-Eintrag unter 0.3.0.
 
 ## Annahmen
 

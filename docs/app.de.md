@@ -27,6 +27,8 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
 
 - **Name:** der eigene Name des Geräts, gespeichert über die Seriennummer (`name.<Seriennummer>=` in `/Users/Shared/audio8dj.conf`). Leer heißt Standardname. Greift, sobald keine App das Gerät nutzt; die MIDI-Ports ziehen mit. Entspricht `a8dj-ctl name "…"`.
 - **Eingänge:** Ground Lift pro Eingangsmodus und die Sperre des Schalters am Gerät. Wirkt sofort.
+- **MIDI:** MIDI In (Gerät zu den Apps) und MIDI Out (Apps zum Gerät) lassen sich getrennt abschalten. Die Ports bleiben in den Apps sichtbar, Mappings und Routing bleiben also erhalten. Beim Abschalten werden noch gehaltene Noten beendet. Wirkt nach etwa 2 s. Entspricht `a8dj-ctl midi in|out on|off`.
+- **MIDI-Panic:** beendet alle Noten am Gerät an MIDI OUT (Note-Off für jede Note, Sustain aus, All Sound Off, Reset Controllers auf allen 16 Kanälen), auch wenn MIDI Out aus ist. Entspricht `a8dj-ctl panic`.
 
 ### Latenz
 
@@ -37,7 +39,7 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
 
 ### Diagnose
 
-<img src="assets/app-diagnostics.png" width="560" alt="Einstellungen, Tab Diagnose: Zähler, Ereignis-Log, Loopback-Test">
+<img src="assets/app-diagnostics.png" width="560" alt="Einstellungen, Tab Diagnose: Zähler, Ereignis-Log, Loopback-Test, Benchmark">
 
 - **Zähler:** Verbindung, Streaming, MIDI, Firmware, Resyncs, Aussetzer, Clock-Abweichung, MIDI-Fehler. Ziel ist überall null.
 - **Ereignis-Log öffnen:** `/tmp/a8dj-events.log`, eine Zeile pro Resync und während des Streamings eine Zusammenfassung pro Sekunde:
@@ -45,7 +47,13 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
   <img src="assets/log-window.png" width="560" alt="Ereignis-Log mit Resync-Zeilen">
 
   Viele `resync`-Zeilen bedeuten gestörtes USB-Timing, siehe [Troubleshooting (englisch)](troubleshooting.md).
-- **Loopback-Test:** misst den Roundtrip über ein Kabel von Ausgang 7/8 auf Eingang 7/8 und bietet den Hardware-Anteil als gemeldete Latenz an. Nur ohne laufende Audio-App, das Testsignal ist hörbar.
+- **Verkabelung** für Loopback-Test und Benchmark, von der Rückseite (back) zur Vorderseite (front):
+
+  <img src="assets/loopback-cabling.svg" width="560" alt="Loopback-Verkabelung: Ausgang A 1/2 auf Eingang C 5/6, Ausgang B 3/4 auf Eingang D 7/8, alle anderen Buchsen frei">
+
+  Der Benchmark mit `quick` und `simple` nutzt nur B 3/4 auf D 7/8. (1) Das MIDI-Kabel braucht nur `make hwtest`.
+- **Loopback-Test:** misst den Roundtrip auf beiden Routen der Selftest-Verkabelung (Ausgang 1/2 auf Eingang 5/6 und Ausgang 3/4 auf Eingang 7/8, je 10 s) und bietet den mittleren Hardware-Anteil als gemeldete Latenz an. Nur ohne laufende Audio-App, das Testsignal ist hörbar.
+- **Benchmark:** startet `a8dj-benchmark` im gewählten Modus (quick 6–15 Min., simple 20–50 Min., medium 3–3,7 Std., full 3,5–6,2 Std.; siehe [cli.md, englisch](cli.md#a8dj-benchmark)) und zeigt den Fortschritt live; der Knopf wird zu „Stopp“. Danach erscheint der Report, gespeichert auf dem Schreibtisch; **Report kopieren** und **Im Finder zeigen** arbeiten damit. Mit Empfehlung bietet ein Dialog an, sie einzutragen: **Empfehlung übernehmen** trägt sie als custom-Werte im Tab „Latenz“ ein, **Speichern** dort schreibt sie. Während des Laufs sind Loopback-Test, Sprachmenü und Speichern im Tab „Latenz“ gesperrt; Beenden der App stoppt den Benchmark und stellt die Config wieder her.
 
 ### App
 
@@ -53,3 +61,4 @@ Hält ein anderes Programm das Gerät, nennt das Menü es ([Details, englisch](t
 
 - **Sprache:** System (Standard), English, Deutsch, 日本語. Zum Umschalten startet die App neu, Audio und MIDI laufen weiter.
 - **Beim Anmelden starten:** legt einen LaunchAgent in `~/Library/LaunchAgents` an.
+- **App-Version, Treiber-Version:** die installierten Versionen; nach einem Update sollten beide gleich sein, auch die Build-Nummer (Build-Zeit, JJMMTTHHMM). „nicht installiert“ heißt, der Treiber fehlt.

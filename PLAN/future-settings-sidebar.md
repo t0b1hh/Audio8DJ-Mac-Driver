@@ -1,6 +1,6 @@
 # Future: settings window with a sidebar (System Settings style)
 
-Status: idea, not scheduled. Do it together with multi-device support, not before.
+Status: 🟡 idea, not scheduled. Do it together with multi-device support, not before.
 
 ## Why
 
@@ -32,11 +32,11 @@ The UI is the small part. Multi-device support needs, in the driver:
 
 ## UI plan
 
-1. Replace the `NSTabView` in `app/Sources/SettingsWindow.swift` with an `NSSplitViewController`: sidebar (`NSOutlineView`, source list style, macOS 11 `.sidebar` behaviour) and a detail view controller.
-2. Move each current tab page (`column()` stacks) into its own view controller, parameterised by device (UID/serial) instead of the single `DriverClient`.
-3. `DriverClient` becomes one instance per CoreAudio device; the list comes from the HAL device list filtered by UID prefix `hnAudio8DJ:`.
-4. The window keeps the size of the largest page (see `fitWindow()`), or becomes resizable with a minimum size.
-5. Localization: new texts go through `L()`; `tests/localization_test.swift` checks them.
+1. 🟡 Replace the `NSTabView` in `app/Sources/SettingsWindow.swift` with an `NSSplitViewController`: sidebar (`NSOutlineView`, source list style, macOS 11 `.sidebar` behaviour) and a detail view controller.
+2. 🟡 Move each current tab page (`column()` stacks) into its own view controller, parameterised by device (UID/serial) instead of the single `DriverClient`.
+3. 🟡 `DriverClient` becomes one instance per CoreAudio device; the list comes from the HAL device list filtered by UID prefix `hnAudio8DJ:`.
+4. 🟡 The window keeps the size of the largest page (see `fitWindow()`), or becomes resizable with a minimum size.
+5. 🟡 Localization: new texts go through `L()`; `tests/localization_test.swift` checks them.
 
 ## Not decided yet
 

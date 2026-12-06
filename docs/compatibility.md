@@ -13,9 +13,23 @@ Validated for this fork on a MacBook Pro 16" M3 Pro (late 2023, 36 GB), macOS 15
 | MIDI without audio | `a8dj-ctl midiloop` 10/10 with no audio app running |
 | Latency | `low` 5 minutes without resync (Chrome and UA Connect quit), 9.6 ms round trip at a 64-frame buffer |
 
-Not yet validated on hardware: Intel Macs and macOS 11 Big Sur, the full `make hwtest` run; see [hardware-test.md](hardware-test.md).
+Validated for this fork on a MacBook Pro 13" (late 2013, 2.4 GHz dual-core Intel Core i5, 16 GB), macOS 15.7.9 (24G830):
 
-Known limitations:
+| Area | Result |
+|---|---|
+| Build | `make build` completes; takes several minutes on this machine |
+| Hardware test, `low` | passes most runs, 9.65 ms round trip; sporadic resync bursts (5 in about 17 minutes, gaps of 1–6 ms) |
+| Hardware test, `mid` | 10 runs of 40 s per route without resync, 13.65 ms round trip |
+
+Older Intel Macs: use `mid` (`bash scripts/set-latency.sh mid`). Its round trip is 13.65 ms at a 64-frame buffer, about 12.3 ms at 32. For scratching with timecode vinyl below about 10 ms is preferable; `low` gets there (about 8.3 ms at 32) at the cost of the occasional dropout above.
+
+Not yet validated on hardware: macOS 11 Big Sur; see [hardware-test.md](hardware-test.md).
+
+## Contributing results
+
+Which latency setting runs cleanly depends on the Mac. Run `a8dj-benchmark` (see [cli.md](cli.md#a8dj-benchmark)) or Diagnostics → Benchmark… in the app and post the report as a [benchmark issue](https://github.com/t0b1hh/Audio8DJ-Mac-Driver/issues/new?template=benchmark_result.md). The report contains the Mac model, chip, memory and macOS version, but no serial number, computer or user name.
+
+## Known limitations
 
 - While the device is connected the driver holds its USB interface, so no other software can open it.
 - Programs that open USB devices (Google Chrome, UA Connect) cause dropouts; quit them while using the interface. See [troubleshooting](troubleshooting.md#other-programs-holding-the-device).

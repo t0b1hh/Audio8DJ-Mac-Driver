@@ -21,8 +21,25 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     /// Boolean control keys with their checkbox titles.
     private static let lifts = [("liftVinyl", L("Ground lift for TC vinyl")), ("liftCdLine", L("Ground lift for TC CD/line")),
                                 ("liftPhono", L("Ground lift for phono")), ("lock", L("Lock the front-panel switch"))]
+    /// MIDI direction config keys (a8dj-midid) with their checkbox titles.
+    private static let midiSwitches = [("midi_in", L("MIDI In (device to apps)")), ("midi_out", L("MIDI Out (apps to device)"))]
     /// LaunchAgent that starts the app at login; its presence is the checkbox state.
     private static let agentPath = NSHomeDirectory() + "/Library/LaunchAgents/de.hn-worx.a8dj.app.plist"
+    /// Info.plist of the installed driver bundle (scripts/package.py).
+    private static let driverInfoPath = "/Library/Audio/Plug-Ins/HAL/hnAudio8DJ.driver/Contents/Info.plist"
+    /// a8dj-benchmark modes with their menu titles (durations as in its --help).
+    private static let benchmarkModes = [("quick", L("quick (6–15 min)")), ("simple", L("simple (20–50 min)")),
+                                         ("medium", L("medium (3–3.7 h)")), ("full", L("full (3.5–6.2 h)"))]
+
+    /// Formats a bundle version as "0.3.1 (2612031722)", the build number being the build time.
+    ///
+    /// - Parameter info: The bundle's Info.plist, nil if it is missing.
+    /// - Returns: The version, or "not installed" without a version.
+    private static func version(_ info: [String: Any]?) -> String {
+        guard let short = info?["CFBundleShortVersionString"] as? String else { return L("not installed") }
+        guard let build = info?["CFBundleVersion"] as? String else { return short }
+        return "\(short) (\(build))"
+    }
 
     private let driver: DriverClient
     private var window: NSWindow?
@@ -31,6 +48,8 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     private var pages: [NSStackView] = []
     /// Checkboxes by control key.
     private var checks: [String: NSButton] = [:]
+    /// MIDI direction checkboxes by config key.
+    private var midiChecks: [String: NSButton] = [:]
     /// Text fields by latency key; empty means the driver default.
     private var fields: [String: NSTextField] = [:]
     /// Preset menu: ``ConfigFile/presets`` plus ``custom``.
@@ -48,14 +67,33 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
     private let loopbackButton = NSButton(title: L("Loopback test…"), target: nil, action: nil)
     private let adoptButton = NSButton(title: L("Use as HW latency"), target: nil, action: nil)
     private let loginCheck = NSButton(checkboxWithTitle: L("Start at login"), target: nil, action: nil)
+    private let latencySave = NSButton(title: L("Save"), target: nil, action: nil)
+    private let benchmarkMode = NSPopUpButton()
+    private let benchmarkButton = NSButton(title: L("Benchmark…"), target: nil, action: nil)
+    private let copyReportButton = NSButton(title: L("Copy report"), target: nil, action: nil)
+    private let showReportButton = NSButton(title: L("Show in Finder"), target: nil, action: nil)
+    private let applyButton = NSButton(title: L("Apply recommendation"), target: nil, action: nil)
     /// Hardware latency from the last successful loopback run, ready to adopt.
     private var measured: (inUs: Int, outUs: Int)?
     private var loopbackRunning = false
+    /// The running a8dj-benchmark; it switches the latency setting, so it locks saving.
+    private var benchmark: Process?
+    /// Report file of the last benchmark run (`report:` line).
+    private var report: URL?
+    /// Last benchmark recommendation as custom values, and its `recommend:` text.
+    private var recommended: (values: [String: Int], text: String)?
 
     /// - Parameter driver: Shared client used for control and status access.
     init(driver: DriverClient) {
         self.driver = driver
         super.init()
+        // Quitting the app stops a running benchmark: its trap restores the config.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
+                                               queue: nil) { [weak self] _ in
+            guard let benchmark = self?.benchmark else { return }
+            benchmark.terminate()
+            benchmark.waitUntilExit()
+        }
     }
 
     /// Builds the window if needed, reloads the config file and brings the window to front.
@@ -64,6 +102,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         if firstShow { build() }
         loadName()
         loadLatency()
+        loadMidi()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         refresh()
@@ -100,6 +139,7 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         let status = driver.status() ?? [:]
         let serial = status["connected"] as? Bool == true ? status["serial"] as? String ?? "" : ""
         if serial != nameSerial { loadName() }
+        loadMidi()
         let value = { (key: String) in (status[key] as? Int).map(String.init) ?? "–" }
         let yes = { (key: String, on: String, off: String) in status[key] as? Bool == true ? on : off }
         diagnostics.stringValue = [
@@ -111,10 +151,19 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             String(format: L("Clock deviation max %@ µs · MIDI send errors %@ · MIDI lost %@"),
                    value("clockErrMaxUs"), value("midiSendFails"), value("midiLost")),
         ].joined(separator: "\n")
-        // Switching restarts the app, which would kill a running loopback test.
-        language.isEnabled = !loopbackRunning
-        loopbackButton.isEnabled = !loopbackRunning && status["connected"] as? Bool == true
+        // Switching restarts the app, which would kill a running loopback test or benchmark.
+        let running = benchmark != nil
+        language.isEnabled = !loopbackRunning && !running
+        let idle = !loopbackRunning && !running && status["connected"] as? Bool == true
             && status["streaming"] as? Bool != true
+        loopbackButton.isEnabled = idle
+        benchmarkButton.title = running ? L("Stop") : L("Benchmark…")
+        benchmarkButton.isEnabled = running || idle
+        benchmarkMode.isEnabled = !running
+        latencySave.isEnabled = !running
+        copyReportButton.isEnabled = !running && report != nil
+        showReportButton.isEnabled = !running && report != nil
+        applyButton.isEnabled = !running && recommended != nil
         fitWindow()
     }
 
@@ -138,6 +187,16 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             device.addArrangedSubview(check)
         }
 
+        device.addArrangedSubview(heading(L("MIDI")))
+        for (key, title) in Self.midiSwitches {
+            let check = NSButton(checkboxWithTitle: title, target: self, action: #selector(toggleMidi(_:)))
+            check.identifier = NSUserInterfaceItemIdentifier(key)
+            midiChecks[key] = check
+            device.addArrangedSubview(check)
+        }
+        device.addArrangedSubview(NSButton(title: L("MIDI panic"), target: self, action: #selector(sendPanic)))
+        device.addArrangedSubview(note(L("Switching applies within about 2 s; the ports stay visible in apps. Panic ends all notes on the device connected to MIDI Out, also while MIDI Out is off.")))
+
         let latency = column()
         profile.addItems(withTitles: ConfigFile.presets + [Self.custom])
         profile.target = self
@@ -151,8 +210,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
             fields[key] = field
             latency.addArrangedSubview(row(Self.labels[key] ?? key, field))
         }
-        let save = NSButton(title: L("Save"), target: self, action: #selector(saveLatency))
-        latency.addArrangedSubview(save)
+        latencySave.target = self
+        latencySave.action = #selector(saveLatency)
+        latency.addArrangedSubview(latencySave)
         latency.addArrangedSubview(note(L("Applies once no app uses the device. Sample rate and buffer size are set in the DAW.")))
 
         let diagnosis = column()
@@ -163,8 +223,23 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         adoptButton.target = self
         adoptButton.action = #selector(adoptMeasurement)
         adoptButton.isEnabled = false
-        diagnosis.addArrangedSubview(NSStackView(views: [log, loopbackButton, adoptButton]))
-        diagnosis.addArrangedSubview(note(L("Loopback: cable from output 7/8 to input 7/8. Only without a running audio app; the test signal is audible.")))
+        diagnosis.addArrangedSubview(log)
+        // Shared cabling first, then each test with its buttons.
+        diagnosis.addArrangedSubview(heading(L("Tests")))
+        diagnosis.addArrangedSubview(note(L("Cables: output 1/2 to input 5/6 and output 3/4 to input 7/8. Quit audio apps first; the test signal is audible.")))
+        diagnosis.addArrangedSubview(heading(L("Loopback test")))
+        diagnosis.addArrangedSubview(NSStackView(views: [loopbackButton, adoptButton]))
+        diagnosis.addArrangedSubview(heading(L("Benchmark")))
+        diagnosis.addArrangedSubview(note(L("Recommends a latency setting in 6 minutes to about 6 hours depending on the mode; quick and simple use only 3/4 to 7/8. The report is saved on the Desktop.")))
+        benchmarkMode.addItems(withTitles: Self.benchmarkModes.map(\.1))
+        benchmarkMode.selectItem(at: 1)   // simple
+        for (button, action) in [(benchmarkButton, #selector(runBenchmark)), (copyReportButton, #selector(copyReport)),
+                                 (showReportButton, #selector(showReport)), (applyButton, #selector(applyRecommendation))] {
+            button.target = self
+            button.action = action
+        }
+        diagnosis.addArrangedSubview(NSStackView(views: [benchmarkMode, benchmarkButton]))
+        diagnosis.addArrangedSubview(NSStackView(views: [copyReportButton, showReportButton, applyButton]))
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.documentView = loopbackOutput
@@ -186,6 +261,9 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         loginCheck.action = #selector(toggleLogin)
         loginCheck.state = FileManager.default.fileExists(atPath: Self.agentPath) ? .on : .off
         app.addArrangedSubview(loginCheck)
+        app.addArrangedSubview(row(L("App version"), NSTextField(labelWithString: Self.version(Bundle.main.infoDictionary))))
+        let driverInfo = NSDictionary(contentsOfFile: Self.driverInfoPath) as? [String: Any]
+        app.addArrangedSubview(row(L("Driver version"), NSTextField(labelWithString: Self.version(driverInfo))))
 
         let tabPages = [(L("Device"), device), (L("Latency"), latency), (L("Diagnostics"), diagnosis), (L("App"), app)]
         pages = tabPages.map(\.1)
@@ -262,6 +340,42 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         guard let key = sender.identifier?.rawValue else { return }
         if driver.setControl([key: sender.state == .on]) != noErr { NSSound.beep() }
         refresh()
+    }
+
+    /// Sets the MIDI checkboxes from the config file.
+    private func loadMidi() {
+        let text = ConfigFile.load().text
+        for (key, check) in midiChecks { check.state = ConfigFile.midiOff(key, in: text) ? .off : .on }
+    }
+
+    /// Writes a MIDI checkbox change to the config file; a8dj-midid applies it within 2 s.
+    ///
+    /// - Parameter sender: Checkbox whose identifier is the config key.
+    @objc private func toggleMidi(_ sender: NSButton) {
+        guard let key = sender.identifier?.rawValue else { return }
+        do {
+            try ConfigFile.saveMidi(key, on: sender.state == .on)
+        } catch {
+            loadMidi()
+            alert(String(format: L("%@ could not be written: %@"), ConfigFile.path, error.localizedDescription))
+        }
+    }
+
+    /// Sends the MIDI panic through `a8dj-ctl panic`; shows an alert if the MIDI agent is not running.
+    @objc private func sendPanic() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/local/bin/a8dj-ctl")
+        process.arguments = ["panic"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            alert(String(format: L("Could not send the MIDI panic: %@"), error.localizedDescription))
+            return
+        }
+        if process.terminationStatus != 0 { alert(L("Could not send the MIDI panic: the MIDI agent is not running.")) }
     }
 
     /// Fills the name field for the connected device from the config file.
@@ -347,33 +461,48 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/tmp/a8dj-events.log"))
     }
 
-    /// Runs /usr/local/bin/a8dj-loopback (outputs 7/8 to inputs 7/8, 10 s) and shows its output.
+    /// Runs /usr/local/bin/a8dj-loopback on both routes of the self-test cabling,
+    /// 10 s each (outputs 1/2 to inputs 5/6, then 3/4 to 7/8), and shows both outputs.
     ///
-    /// The process runs asynchronously; on exit the output is parsed with
-    /// ``ConfigFile/hwLatencyUs(fromLoopbackOutput:)`` and the adopt button is
-    /// enabled if a value was found.
+    /// The processes run asynchronously one after the other; at the end the
+    /// outputs are parsed with ``ConfigFile/hwLatencyUs(fromLoopbackOutputs:)``
+    /// and the adopt button is enabled if a value was found.
     @objc private func runLoopback() {
         loopbackRunning = true
         measured = nil
         adoptButton.isEnabled = false
         loopbackOutput.string = L("Running …") + "\n"
         refresh()
+        runLoopbackRoute(0, outputs: [])
+    }
+
+    /// Runs one route of ``runLoopback()``, then the next, then shows the results.
+    ///
+    /// - Parameters:
+    ///   - index: Route index into the self-test cabling.
+    ///   - outputs: Output of the routes measured so far.
+    private func runLoopbackRoute(_ index: Int, outputs: [String]) {
+        let routes = [(out: 1, in: 5), (out: 3, in: 7)]
+        guard index < routes.count else {
+            loopbackRunning = false
+            loopbackOutput.string = zip(routes, outputs).map { route, text in
+                "output \(route.out)/\(route.out + 1) -> input \(route.in)/\(route.in + 1)\n\(text)"
+            }.joined(separator: "\n")
+            measured = ConfigFile.hwLatencyUs(fromLoopbackOutputs: outputs)
+            adoptButton.isEnabled = measured != nil
+            refresh()
+            return
+        }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/local/bin/a8dj-loopback")
-        process.arguments = ["--out", "7", "--in", "7", "--buffer", "32", "--seconds", "10"]
+        process.arguments = ["--out", String(routes[index].out), "--in", String(routes[index].in),
+                             "--buffer", "32", "--seconds", "10"]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
         process.terminationHandler = { [weak self] _ in
             let text = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.loopbackRunning = false
-                self.loopbackOutput.string = text
-                self.measured = ConfigFile.hwLatencyUs(fromLoopbackOutput: text)
-                self.adoptButton.isEnabled = self.measured != nil
-                self.refresh()
-            }
+            DispatchQueue.main.async { self?.runLoopbackRoute(index + 1, outputs: outputs + [text]) }
         }
         do {
             try process.run()
@@ -389,6 +518,120 @@ final class SettingsWindow: NSObject, NSTextFieldDelegate {
         guard let measured else { return }
         fields["hw_latency_in_us"]?.stringValue = String(measured.inUs)
         fields["hw_latency_out_us"]?.stringValue = String(measured.outUs)
+    }
+
+    /// Starts /usr/local/bin/a8dj-benchmark in the chosen mode, or stops the running one.
+    ///
+    /// The output is appended live. On exit the `report:` and `recommend:`
+    /// lines are read, the report is shown, the latency fields are reloaded
+    /// (the script restored the config) and, with a recommendation, a dialog
+    /// offers to fill it in. Stop sends SIGTERM; the script's trap restores the config.
+    @objc private func runBenchmark() {
+        if let benchmark {
+            benchmark.terminate()
+            return
+        }
+        report = nil
+        recommended = nil
+        loopbackOutput.string = ""
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/local/bin/a8dj-benchmark")
+        process.arguments = ["--mode", Self.benchmarkModes[max(0, benchmarkMode.indexOfSelectedItem)].0]
+        // Apps get a PATH without /usr/local/bin, where a8dj-ctl and a8dj-loopback live.
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = "/usr/local/bin:" + (environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
+        process.environment = environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        // All reading happens in this one handler; end of file means the script exited
+        // (a8dj-loopback writes to a file, so nothing else holds the pipe).
+        var output = Data()
+        var pending = Data()   // a chunk may end inside a UTF-8 character ("…", "×")
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty {
+                handle.readabilityHandler = nil
+                process.waitUntilExit()
+                let text = String(decoding: output + pending, as: UTF8.self)
+                let status = process.terminationStatus
+                DispatchQueue.main.async { self?.benchmarkEnded(text, status: status) }
+                return
+            }
+            pending.append(data)
+            guard let text = String(data: pending, encoding: .utf8) else { return }
+            output.append(pending)
+            pending.removeAll()
+            DispatchQueue.main.async { self?.appendOutput(text) }
+        }
+        do {
+            try process.run()
+            benchmark = process
+        } catch {
+            loopbackOutput.string = String(format: L("a8dj-benchmark not found: %@"), error.localizedDescription)
+        }
+        refresh()
+    }
+
+    /// Appends benchmark output to the output view and scrolls to the end.
+    ///
+    /// - Parameter text: The new output.
+    private func appendOutput(_ text: String) {
+        let attributes: [NSAttributedString.Key: Any] = [.font: loopbackOutput.font ?? .systemFont(ofSize: 10),
+                                                         .foregroundColor: NSColor.textColor]
+        loopbackOutput.textStorage?.append(NSAttributedString(string: text, attributes: attributes))
+        loopbackOutput.scrollToEndOfDocument(nil)
+    }
+
+    /// Handles the end of a benchmark run.
+    ///
+    /// - Parameters:
+    ///   - text: Its complete output.
+    ///   - status: Its exit code; on failure the output stays as it is.
+    private func benchmarkEnded(_ text: String, status: Int32) {
+        benchmark = nil
+        loopbackOutput.string = text
+        if status == 0 {
+            let path = text.split(separator: "\n").last { $0.hasPrefix("report: ") }?.dropFirst("report: ".count)
+            report = path.map { URL(fileURLWithPath: String($0)) }
+            if let report, let content = try? String(contentsOf: report, encoding: .utf8) { loopbackOutput.string = content }
+            if let values = ConfigFile.recommendation(fromBenchmarkOutput: text),
+               let line = text.split(separator: "\n").last(where: { $0.hasPrefix("recommend: ") }) {
+                recommended = (values, String(line.dropFirst("recommend: ".count)))
+            }
+        }
+        loadLatency()
+        refresh()
+        guard let recommended else { return }
+        let alert = NSAlert()
+        alert.messageText = String(format: L("Fill in the recommended latency setting (%@)? Save in the Latency tab writes it."),
+                                   recommended.text)
+        alert.addButton(withTitle: L("Apply recommendation"))
+        alert.addButton(withTitle: L("Not now"))
+        if alert.runModal() == .alertFirstButtonReturn { applyRecommendation() }
+    }
+
+    /// Copies the last benchmark report to the clipboard.
+    @objc private func copyReport() {
+        guard let report, let content = try? String(contentsOf: report, encoding: .utf8) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(content, forType: .string)
+    }
+
+    /// Shows the last benchmark report in the Finder.
+    @objc private func showReport() {
+        guard let report else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([report])
+    }
+
+    /// Fills the latency fields with the recommendation as custom values and
+    /// shows the Latency tab; saved with the next save. Tuning keys the
+    /// recommendation does not set are cleared, the hw_latency fields stay.
+    @objc private func applyRecommendation() {
+        guard let recommended else { return }
+        for key in ConfigFile.tuningKeys { fields[key]?.stringValue = recommended.values[key].map(String.init) ?? "" }
+        profile.selectItem(withTitle: Self.custom)
+        tabs.selectTabViewItem(at: 1)
     }
 
     /// Stores the chosen language and restarts the app in it.

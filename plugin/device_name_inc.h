@@ -6,6 +6,9 @@
  *
  *   name=hn Audio 8 DJ          default for every device
  *   name.SN-KT9FS65MTQ=A8 Live  one device by USB serial number; wins over name=
+ *   midi_in=0                   MIDI from the device does not reach apps (a8dj-midid)
+ *   midi_out=0                  MIDI from apps does not reach the device (a8dj-midid)
+ *   midi_out_rate=1200          MIDI output brake in bytes/s, 0 = off (a8dj-midid)
  *
  * Keys and values are trimmed, the value is split off at the first '=', the
  * last line of a key wins, and lines starting with '#' are comments. An empty
@@ -19,10 +22,15 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #define A8DJ_DEFAULT_NAME "hn Audio 8 DJ"   ///< name without a config line
 #define A8DJ_NAME_MAX     64                ///< name buffer size, including the NUL
+#define A8DJ_MIDI_RATE_DEFAULT 1200         ///< midi_out_rate without a config line (bytes/s)
+#define A8DJ_MIDI_RATE_MIN     600          ///< lowest midi_out_rate other than 0
+#define A8DJ_MIDI_RATE_MAX     3000         ///< highest midi_out_rate, about the MIDI line rate
 
 /**
  * Copies at most n bytes of src into out (size bytes), trimmed and cut back
@@ -161,6 +169,79 @@ static inline int A8DJ_RenderName(const char *text, const char *key, const char 
     }
     if (!written && A8DJ_NameAppend(out, size, &used, line, (size_t)own)) return -1;
     return 0;
+}
+
+/**
+ * The config file the driver reads: the first existing of its two paths
+ * (usb_engine.c kConfigPaths), else the editable one. A8DJ_CONF overrides it.
+ *
+ * @return File path.
+ */
+static inline const char *A8DJ_ConfigPath(void)
+{
+    const char *path = getenv("A8DJ_CONF");
+    if (path && path[0]) return path;
+    struct stat info;
+    if (stat("/Users/Shared/audio8dj.conf", &info) != 0 &&
+        stat("/Library/Preferences/com.sawada.audio8dj.conf", &info) == 0)
+        return "/Library/Preferences/com.sawada.audio8dj.conf";
+    return "/Users/Shared/audio8dj.conf";
+}
+
+/**
+ * Finds the value of a key in config text: the last line wins, the value is
+ * trimmed, an empty value counts as absent.
+ *
+ * @param text Config file contents, NULL for no file.
+ * @param key  Key, e.g. "midi_in".
+ * @param out  Receives the value, "" if absent.
+ * @param size Size of out.
+ * @return Nonzero if the key has a value.
+ */
+static inline int A8DJ_ConfValue(const char *text, const char *key, char *out, size_t size)
+{
+    size_t keyLen = strlen(key);
+    if (size == 0) return 0;
+    out[0] = 0;
+    for (const char *line = text; line && *line; ) {
+        const char *end = strchr(line, '\n');
+        if (!end) end = line + strlen(line);
+        const char *k, *value;
+        size_t kLen;
+        if (A8DJ_NameSplit(line, end, &k, &kLen, &value) && kLen == keyLen && !memcmp(k, key, keyLen))
+            A8DJ_NameCopy(value, (size_t)(end - value), out, size);
+        line = *end ? end + 1 : end;
+    }
+    return out[0] != 0;
+}
+
+/**
+ * Whether a switch line (midi_in, midi_out) turns its channel off.
+ *
+ * @param text Config file contents, NULL for no file.
+ * @param key  Key.
+ * @return 1 if the last value of the key is "0", else 0 (absent means on).
+ */
+static inline int A8DJ_ConfFlagOff(const char *text, const char *key)
+{
+    char value[8];
+    return A8DJ_ConfValue(text, key, value, sizeof(value)) && !strcmp(value, "0");
+}
+
+/**
+ * Parses a midi_out_rate value.
+ *
+ * @param value Text, e.g. "1200".
+ * @return The rate in bytes/s: 0 or A8DJ_MIDI_RATE_MIN..A8DJ_MIDI_RATE_MAX;
+ *         -1 for anything else.
+ */
+static inline long A8DJ_MidiRateParse(const char *value)
+{
+    char *end;
+    long rate = strtol(value, &end, 10);
+    if (!value[0] || *end) return -1;
+    if (rate == 0 || (rate >= A8DJ_MIDI_RATE_MIN && rate <= A8DJ_MIDI_RATE_MAX)) return rate;
+    return -1;
 }
 
 #endif

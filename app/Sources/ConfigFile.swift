@@ -139,18 +139,18 @@ enum ConfigFile {
         return name
     }
 
-    /// Sets the device's `name.<serial>=` line like `a8dj-ctl name`: the first
-    /// line is replaced, duplicates are dropped, a missing line is appended,
-    /// and an empty name removes it. Only the first line of `name` counts.
+    /// Sets one `key=value` line like a8dj-ctl (plugin/device_name_inc.h
+    /// A8DJ_RenderName): the first line of the key is replaced, duplicates are
+    /// dropped, a missing line is appended, and an empty value removes it.
+    /// Only the first line of `value` counts.
     ///
     /// - Parameters:
-    ///   - name: New name.
-    ///   - serial: USB serial number from the driver status.
+    ///   - key: Config key, e.g. `name.<serial>` or `midi_in`.
+    ///   - value: New value.
     ///   - original: Current file contents whose other lines are kept.
     /// - Returns: The new file contents, ending in a newline unless empty.
-    static func renderName(_ name: String, for serial: String, preserving original: String) -> String {
-        let key = "name.\(serial)"
-        let value = (name.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
+    static func renderLine(key: String, value: String, preserving original: String) -> String {
+        let value = (value.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
             .trimmingCharacters(in: .whitespaces)
         var written = value.isEmpty
         var lines: [String] = []
@@ -166,6 +166,17 @@ enum ConfigFile {
         return lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
     }
 
+    /// Sets the device's `name.<serial>=` line like `a8dj-ctl name`; see ``renderLine(key:value:preserving:)``.
+    ///
+    /// - Parameters:
+    ///   - name: New name.
+    ///   - serial: USB serial number from the driver status.
+    ///   - original: Current file contents whose other lines are kept.
+    /// - Returns: The new file contents, ending in a newline unless empty.
+    static func renderName(_ name: String, for serial: String, preserving original: String) -> String {
+        renderLine(key: "name.\(serial)", value: name, preserving: original)
+    }
+
     /// Writes the device's name atomically, keeping the file's other lines.
     ///
     /// - Parameters:
@@ -175,6 +186,55 @@ enum ConfigFile {
     static func saveName(_ name: String, for serial: String) throws {
         let original = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
         try renderName(name, for: serial, preserving: original).write(toFile: path, atomically: true, encoding: .utf8)
+    }
+
+    /// Whether a MIDI direction is switched off (`midi_in=0` / `midi_out=0`),
+    /// as a8dj-midid reads it: the last line wins, a missing line means on.
+    ///
+    /// - Parameters:
+    ///   - key: `midi_in` or `midi_out`.
+    ///   - text: Contents of the config file.
+    /// - Returns: `true` if the direction is off.
+    static func midiOff(_ key: String, in text: String) -> Bool {
+        var off = false
+        for raw in text.split(separator: "\n") {
+            if let line = keyValue(raw), line.key == key { off = line.value == "0" }
+        }
+        return off
+    }
+
+    /// Switches a MIDI direction like `a8dj-ctl midi in|out on|off`: off
+    /// writes `0`, on removes the line. Other lines are kept.
+    ///
+    /// - Parameters:
+    ///   - key: `midi_in` or `midi_out`.
+    ///   - on: New state.
+    /// - Throws: The file system error if the file cannot be written.
+    static func saveMidi(_ key: String, on: Bool) throws {
+        let original = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+        try renderLine(key: key, value: on ? "" : "0", preserving: original)
+            .write(toFile: path, atomically: true, encoding: .utf8)
+    }
+
+    /// The latency keys a benchmark recommendation may set (a8dj-ctl latency overrides).
+    static let tuningKeys = ["uframes", "nbuf", "in_nbuf", "in_margin_us", "out_margin_us"]
+
+    /// The `recommend: low in_nbuf=6` line of a8dj-benchmark, spelled out as
+    /// custom values: the preset's keys (``profile(_:)``) plus the overrides.
+    ///
+    /// - Parameter output: Complete output of an a8dj-benchmark run.
+    /// - Returns: The values, or `nil` without a recommendation or with an
+    ///   unknown preset, key or non-integer value.
+    static func recommendation(fromBenchmarkOutput output: String) -> [String: Int]? {
+        guard let line = output.split(separator: "\n").last(where: { $0.hasPrefix("recommend: ") }) else { return nil }
+        let words = line.dropFirst("recommend: ".count).split(separator: " ")
+        guard let preset = words.first, var values = profile(String(preset)) else { return nil }
+        for word in words.dropFirst() {
+            let parts = word.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, tuningKeys.contains(parts[0]), let value = Int(parts[1]), value >= 0 else { return nil }
+            values[parts[0]] = value
+        }
+        return values
     }
 
     /// The converter/FIFO part of a8dj-loopback's round trip ("hardware path ... = X ms"),
@@ -191,5 +251,17 @@ enum ConfigFile {
             return (half, half)
         }
         return nil
+    }
+
+    /// ``hwLatencyUs(fromLoopbackOutput:)`` over several routes: the mean of
+    /// the runs with a result.
+    ///
+    /// - Parameter outputs: Output of one a8dj-loopback run per route.
+    /// - Returns: The mean per direction, or `nil` if no run has a result.
+    static func hwLatencyUs(fromLoopbackOutputs outputs: [String]) -> (inUs: Int, outUs: Int)? {
+        let found = outputs.compactMap { hwLatencyUs(fromLoopbackOutput: $0) }
+        guard !found.isEmpty else { return nil }
+        let mean = { (values: [Int]) in Int((Double(values.reduce(0, +)) / Double(values.count)).rounded()) }
+        return (mean(found.map(\.inUs)), mean(found.map(\.outUs)))
     }
 }

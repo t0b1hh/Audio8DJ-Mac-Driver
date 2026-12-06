@@ -68,11 +68,36 @@ static void TestRender(void)
     assert(A8DJ_RenderName("preset=low\n", "name", "Studio", tiny, sizeof(tiny)) == -1);
 }
 
+/** midi_in/midi_out switches and midi_out_rate: last line wins, comments ignored. */
+static void TestConf(void)
+{
+    assert(!A8DJ_ConfFlagOff(NULL, "midi_in"));                                   // missing = on
+    assert(!A8DJ_ConfFlagOff("name=x\n", "midi_in"));
+    assert(A8DJ_ConfFlagOff("midi_in=0\n", "midi_in"));
+    assert(A8DJ_ConfFlagOff(" midi_out = 0 ", "midi_out"));                      // trimmed, no newline at the end
+    assert(!A8DJ_ConfFlagOff("midi_in=1\n", "midi_in"));
+    assert(!A8DJ_ConfFlagOff("# midi_in=0\n", "midi_in"));                      // comment
+    assert(!A8DJ_ConfFlagOff("midi_in=0\nmidi_in=1\n", "midi_in"));             // last line wins
+    assert(A8DJ_ConfFlagOff("midi_in=1\nmidi_in=0", "midi_in"));
+    assert(!A8DJ_ConfFlagOff("midi_input=0\n", "midi_in"));                     // whole key only
+    assert(!A8DJ_ConfFlagOff("midi_in=0\n", "midi_out"));
+
+    char value[16];
+    assert(A8DJ_ConfValue("midi_out_rate=900\n", "midi_out_rate", value, sizeof(value)) && !strcmp(value, "900"));
+    assert(!A8DJ_ConfValue("midi_out_rate=\n", "midi_out_rate", value, sizeof(value)) && !value[0]);
+    assert(A8DJ_MidiRateParse("0") == 0);
+    assert(A8DJ_MidiRateParse("600") == 600 && A8DJ_MidiRateParse("3000") == 3000);
+    assert(A8DJ_MidiRateParse("599") == -1 && A8DJ_MidiRateParse("3001") == -1);
+    assert(A8DJ_MidiRateParse("12") == -1 && A8DJ_MidiRateParse("-5") == -1);
+    assert(A8DJ_MidiRateParse("1200x") == -1 && A8DJ_MidiRateParse("") == -1);
+}
+
 /** Runs all device name tests. */
 int main(void)
 {
     TestResolve();
     TestRender();
-    printf("PASS: device name resolve (default, per serial, comments, truncation) and render\n");
+    TestConf();
+    printf("PASS: device name resolve (default, per serial, comments, truncation) and render, MIDI config lines\n");
     return 0;
 }

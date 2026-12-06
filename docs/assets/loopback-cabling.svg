@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="392" viewBox="0 0 640 392" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle">
+  <title>Loopback cabling: output A 1/2 to input C 5/6, output B 3/4 to input D 7/8, all other sockets empty</title>
+  <rect x="0.5" y="0.5" width="639" height="391" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+
+  <!-- The device seen from above: back edge at the top, front edge at the bottom -->
+  <text x="16" y="34" text-anchor="start" font-weight="bold" fill="#24292f">Back</text>
+  <rect x="12" y="42" width="616" height="278" rx="10" fill="#33383d"/>
+  <text x="16" y="340" text-anchor="start" font-weight="bold" fill="#24292f">Front</text>
+
+  <!-- Cables (under the sockets) -->
+  <path d="M118 110 C118 200 260 170 260 262" fill="none" stroke="#2b7bd6" stroke-width="6" stroke-linecap="round"/>
+  <path d="M254 110 C254 200 380 170 380 262" fill="none" stroke="#e8833a" stroke-width="6" stroke-linecap="round"/>
+  <path d="M458 118 L458 176" fill="none" stroke="#57606a" stroke-width="5" stroke-linecap="round"/>
+  <text x="458" y="194" fill="#c9d1d9">to the Mac</text>
+  <path d="M526 110 C526 170 594 170 594 110" fill="none" stroke="#8250df" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+  <text x="560" y="180" fill="#b392f0">(1)</text>
+
+  <!-- Back sockets: filled = cable, hollow = empty -->
+  <g fill="#2a2e32" stroke="#8b949e" stroke-width="2">
+    <circle cx="50" cy="110" r="14"/>
+    <circle cx="186" cy="110" r="14"/>
+    <circle cx="322" cy="110" r="14"/>
+    <circle cx="390" cy="110" r="14"/>
+  </g>
+  <circle cx="118" cy="110" r="14" fill="#2b7bd6" stroke="#ffffff" stroke-width="2"/>
+  <circle cx="254" cy="110" r="14" fill="#e8833a" stroke="#ffffff" stroke-width="2"/>
+  <rect x="446" y="102" width="24" height="16" rx="3" fill="#57606a" stroke="#ffffff" stroke-width="2"/>
+  <circle cx="526" cy="110" r="14" fill="#8250df" stroke="#ffffff" stroke-width="2"/>
+  <circle cx="594" cy="110" r="14" fill="#8250df" stroke="#ffffff" stroke-width="2"/>
+
+  <g fill="#9aa4ad">
+    <text x="50" y="66">A in</text><text x="50" y="80">1/2</text>
+    <text x="186" y="66">B in</text><text x="186" y="80">3/4</text>
+    <text x="322" y="66">C out</text><text x="322" y="80">5/6</text>
+    <text x="390" y="66">D out</text><text x="390" y="80">7/8</text>
+  </g>
+  <g fill="#ffffff" font-weight="bold">
+    <text x="118" y="66">A out</text><text x="118" y="80">1/2</text>
+    <text x="254" y="66">B out</text><text x="254" y="80">3/4</text>
+    <text x="458" y="66">USB</text>
+    <text x="526" y="66">MIDI</text><text x="526" y="80">in</text>
+    <text x="594" y="66">MIDI</text><text x="594" y="80">out</text>
+  </g>
+
+  <!-- Front sockets -->
+  <circle cx="120" cy="262" r="16" fill="#2a2e32" stroke="#8b949e" stroke-width="2"/>
+  <circle cx="500" cy="262" r="10" fill="#2a2e32" stroke="#8b949e" stroke-width="2"/>
+  <circle cx="260" cy="262" r="14" fill="#2b7bd6" stroke="#ffffff" stroke-width="2"/>
+  <circle cx="380" cy="262" r="14" fill="#e8833a" stroke="#ffffff" stroke-width="2"/>
+  <g fill="#9aa4ad">
+    <text x="120" y="296">Mic (XLR)</text>
+    <text x="500" y="296">Phones</text>
+  </g>
+  <g fill="#ffffff" font-weight="bold">
+    <text x="260" y="296">C in</text><text x="260" y="310">5/6</text>
+    <text x="380" y="296">D in</text><text x="380" y="310">7/8</text>
+  </g>
+
+  <!-- Legend -->
+  <g text-anchor="start" fill="#24292f">
+    <circle cx="22" cy="366" r="6" fill="#2b7bd6"/>
+    <text x="34" y="370">A 1/2 → C 5/6</text>
+    <circle cx="150" cy="366" r="6" fill="#e8833a"/>
+    <text x="162" y="370">B 3/4 → D 7/8</text>
+    <circle cx="278" cy="366" r="6" fill="#2a2e32" stroke="#8b949e" stroke-width="2"/>
+    <text x="290" y="370">stays empty</text>
+    <text x="380" y="370" fill="#8250df">(1) MIDI loop: make hwtest only</text>
+  </g>
+</svg>

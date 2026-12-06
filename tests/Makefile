@@ -29,8 +29,14 @@ $(B)/audio_ring_test: audio_ring_test.c ../plugin/audio_ring.h | $(B)
 $(B)/midi_transport_test: midi_transport_test.c ../plugin/midi_fifo.h ../plugin/midi_queue.h ../plugin/status_file.h | $(B)
 	$(CC) -O2 -Wall -Wextra -Werror -o $@ midi_transport_test.c
 
+$(B)/midi_notes_test: midi_notes_test.c ../plugin/midi_notes.h | $(B)
+	$(CC) -O2 -Wall -Wextra -Werror -I../plugin -o $@ midi_notes_test.c
+
 $(B)/device_name_test: device_name_test.c ../plugin/device_name_inc.h | $(B)
 	$(CC) -O2 -Wall -Wextra -Werror -I../plugin -o $@ device_name_test.c
+
+$(B)/latency_conf_test: latency_conf_test.c ../plugin/latency_conf_inc.h ../plugin/device_name_inc.h | $(B)
+	$(CC) -O2 -Wall -Wextra -Werror -I../plugin -o $@ latency_conf_test.c
 
 $(B)/control_test: control_test.c ../plugin/a8dj_control.h | $(B)
 	$(CC) -O2 -Wall -Wextra -Werror -I../plugin -o $@ control_test.c
@@ -44,9 +50,10 @@ $(B)/localization_test: localization_test.swift ../app/Sources/Localization.swif
 $(B)/driver_client_test: driver_client_test.swift ../app/Sources/DriverClient.swift ../app/Sources/Localization.swift | $(B)
 	swiftc -swift-version 5 -parse-as-library -O -o $@ driver_client_test.swift ../app/Sources/DriverClient.swift ../app/Sources/Localization.swift
 
-test: $(addprefix $(B)/,control_test device_name_test config_file_test localization_test driver_client_test pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi_transport_test)
+test: $(addprefix $(B)/,control_test device_name_test latency_conf_test config_file_test localization_test driver_client_test pack_test midi_test lifecycle_test usb_lifecycle_test audio_ring_test midi_transport_test midi_notes_test)
 	$(B)/control_test
 	$(B)/device_name_test
+	$(B)/latency_conf_test
 	$(B)/config_file_test
 	$(B)/localization_test
 	$(B)/driver_client_test
@@ -57,8 +64,10 @@ test: $(addprefix $(B)/,control_test device_name_test config_file_test localizat
 	$(B)/usb_lifecycle_test
 	$(B)/audio_ring_test
 	$(B)/midi_transport_test
+	$(B)/midi_notes_test
 	bash conflict_test.sh
 	bash selftest_test.sh
+	bash benchmark_test.sh
 	bash ctl_name_test.sh
 
 clean:

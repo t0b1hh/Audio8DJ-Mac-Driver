@@ -12,7 +12,9 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
-#define A8DJ_MIDI_QUEUE_CAPACITY 131072u   ///< Queue size in bytes (128 KiB).
+// ponytail: 1 MiB holds a SysEx dump an app sends in one go (patch banks up to ~100 KB);
+// sample dumps of several MB would need more. Must stay a power of two (free-running counters).
+#define A8DJ_MIDI_QUEUE_CAPACITY 1048576u  ///< Queue size in bytes (1 MiB).
 
 /** Mutex-protected byte ring. */
 typedef struct {
