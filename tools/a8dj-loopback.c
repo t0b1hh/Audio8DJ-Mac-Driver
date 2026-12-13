@@ -580,6 +580,11 @@ int main(int argc, char **argv)
     printf("input peak %.1f dBFS%s\n", 20 * log10(peak + 1e-12),
            peak > 0.89f ? "  (may clip: lower the output volume)" :
            peak < 0.01f ? "  (almost no signal: check cabling and volume)" : "");
+    // Exact zeros are not a cable problem: an analog input always carries noise.
+    if (peak == 0)
+        printf("input is digital silence: macOS may deny microphone access to the calling app\n"
+               "(System Settings > Privacy & Security > Microphone) or the input stream is not running\n");
+    int signal = peak >= 0.01f;
 
     size_t c0 = (size_t)(T_SETTLE * gRate), c1 = (size_t)((T_SETTLE + T_CLICKS) * gRate);
     double corr = 0;
@@ -590,8 +595,12 @@ int main(int argc, char **argv)
         e1 += (double)gRec[(long)i + lag] * gRec[(long)i + lag];
     }
     printf("\nlatency:\n");
-    printf("  hardware path (output sample time -> input sample time): %ld frames = %.3f ms (correlation %.2f)\n",
-           lag, lag / gRate * 1000, corr);
+    // No "= X ms" without signal: the app would adopt the meaningless lag as hw latency.
+    if (signal)
+        printf("  hardware path (output sample time -> input sample time): %ld frames = %.3f ms (correlation %.2f)\n",
+               lag, lag / gRate * 1000, corr);
+    else
+        printf("  hardware path (output sample time -> input sample time): not measured, no signal\n");
     printf("  IOProc output time - input time: %ld .. %ld frames\n", (long)gOutInGapMin, (long)gOutInGapMax);
     long app = lag + (long)gOutInGapMax;
     printf("  round trip as seen by apps ~ %ld frames = %.2f ms\n", app, app / gRate * 1000);
@@ -606,7 +615,8 @@ int main(int argc, char **argv)
     size_t n0 = c1, n1 = c1 + (size_t)(T_NOISE * gRate);
     // Analyses index rec at t + lag; shift the window so that stays in range.
     size_t shift = lag < 0 ? (size_t)(-lag) : 0;
-    Response(n0 + shift, n1, lag);
+    if (signal) Response(n0 + shift, n1, lag);
+    else printf("\nfrequency response: not measured, no signal\n");
     Dropouts(n1 + shift + (size_t)(0.2 * gRate), gTotal - (size_t)(0.1 * gRate), lag);
     return 0;
 }

@@ -28,6 +28,8 @@
 	<string>11.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The loopback test and the benchmark record the device inputs to measure latency and dropouts.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>hn Audio 8 DJ menu bar app (MIT)</string>
 </dict>

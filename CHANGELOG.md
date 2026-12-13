@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2]
+
+- App: asks for microphone access (`NSMicrophoneUsageDescription`). Without it macOS gave the loopback test and the benchmark started from the app only zeros on the inputs (`input peak -240.0 dBFS`, frequency response `nan`).
+- `a8dj-loopback`: without signal the hardware path and the frequency response are reported as "not measured" instead of `0 frames` and `nan`, so the app no longer offers 0 ms as measured latency. Exact digital silence gets a hint to the microphone permission.
+- App: Cmd+A, Cmd+C, Cmd+V, Cmd+X and Cmd+Z work in the settings window (Diagnostics output, input fields); the menu bar app had no Edit menu to route them.
+
 ## [0.3.1]
 
 - MIDI In and MIDI Out can be switched off separately (`midi_in=0` / `midi_out=0` in `/Users/Shared/audio8dj.conf`, `a8dj-ctl midi in|out on|off`, checkboxes in the Device tab of the settings). The ports stay visible, so mappings and routing are kept; switching off ends notes still held.
