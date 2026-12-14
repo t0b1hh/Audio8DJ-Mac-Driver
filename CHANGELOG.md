@@ -2,7 +2,7 @@
 
 ## [0.3.2]
 
-- App: asks for microphone access (`NSMicrophoneUsageDescription`). Without it macOS gave the loopback test and the benchmark started from the app only zeros on the inputs (`input peak -240.0 dBFS`, frequency response `nan`).
+- App: asks for microphone access (`NSMicrophoneUsageDescription`). Without it macOS gave the loopback test and the benchmark started from the app only zeros on the inputs (`input peak -240.0 dBFS`, frequency response `nan`). Allow it when asked, see `docs/permissions.md`.
 - `a8dj-loopback`: without signal the hardware path and the frequency response are reported as "not measured" instead of `0 frames` and `nan`, so the app no longer offers 0 ms as measured latency. Exact digital silence gets a hint to the microphone permission.
 - App: Cmd+A, Cmd+C, Cmd+V, Cmd+X and Cmd+Z work in the settings window (Diagnostics output, input fields); the menu bar app had no Edit menu to route them.
 
