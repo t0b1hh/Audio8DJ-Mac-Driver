@@ -1,6 +1,6 @@
 # Backlog: offene Kleinigkeiten
 
-Stand: 2026-12-05. Hier sammeln sich die Reste der abgeschlossenen Pläne in `PLAN/done/`, damit kein Plan nur wegen eines offenen Tests liegen bleibt. Größere Vorhaben behalten ihren eigenen Plan (siehe unten).
+Stand: 2026-12-14 (0.3.2 veröffentlicht). Hier sammeln sich die Reste der abgeschlossenen Pläne in `PLAN/done/`, damit kein Plan nur wegen eines offenen Tests liegen bleibt. Größere Vorhaben behalten ihren eigenen Plan (siehe unten).
 
 Status: ✅ erledigt · ⏳ in Arbeit / umgesetzt, Test offen · 🟡 offen. Wer: **U** = User (Hardware, Apps), **C** = Claude (Code, Doku). Erledigte Zeilen bleiben stehen, bis der nächste Plan sie aufräumt.
 
@@ -24,7 +24,7 @@ Gerät: **A8** = Audio 8 DJ (1. Gen., caiaq, PID `1978`), der einzige Treiber he
 | 14 | 🟡 | Hardware-Test | A8 | Gerätename in DAWs | Übernehmen Traktor, Bitwig und Ableton die Namensänderung live oder erst nach Neustart? Ergebnis in `docs/compatibility.md`. | U | device-name |
 | 15 | 🟡 | Hardware-Test | A8 | Benchmark in der App | „Benchmark…“ zeigt den Fortschritt live, danach den Report; Copy report, Show in Finder; Dialog und „Apply recommendation“ füllen den Tab „Latency“ als custom, nach Save zeigt `a8dj-ctl latency` die Werte. | U | benchmark Schritt 4 |
 | 16 | 🟡 | Hardware-Test | A8 | Benchmark stoppen | „Stop“ mitten im Lauf und Beenden der App stellen die Config wieder her; während des Laufs sind Loopback-Test, Sprachwechsel und Save gesperrt. | U | benchmark Schritt 4 |
-| 17 | 🟡 | Hardware-Test | A8 | Loopback-Test beide Routen | Der Loopback-Test der App zeigt auf 1/2 → 5/6 und 3/4 → 7/8 ein Signal; „Use as HW latency“ übernimmt den Mittelwert. | U | benchmark Schritt 4b |
+| 17 | ⏳ | Hardware-Test | A8 | Loopback-Test beide Routen | Der Loopback-Test der App zeigt auf 1/2 → 5/6 und 3/4 → 7/8 ein Signal; „Use as HW latency“ übernimmt den Mittelwert. Signal auf beiden Routen seit 0.3.2 bestätigt (2026-12-13); der übernommene Wert ist unzuverlässig, siehe #23. | U | benchmark Schritt 4b |
 | 18 | 🟡 | Messung | A8 | Benchmark auf dem Intel-Mac | Voller Lauf (`simple`) auf dem MacBook Pro 2013. Erwartet: `low` nicht sauber, Empfehlung unter 10 ms oder `mid`. Report als Issue bzw. in `docs/compatibility.md`. | U | benchmark |
 | 19 | 🟡 | Hardware-Test | A8 | Config nach dem Benchmark | Nach einem Lauf und nach Ctrl-C ist `/Users/Shared/audio8dj.conf` byte-gleich (`cmp` gegen eine Kopie). | U | benchmark |
 | 20 | 🟡 | Übersetzung | – | Japanisch gegenlesen | `app/Resources/ja.lproj/Localizable.strings`, `docs/app.ja.md`, `README.ja.md` und die Alt-Texte von jemandem mit Japanisch-Kenntnissen prüfen lassen (z. B. Issue mit `help wanted`). `tests/localization_test.swift` prüft Schlüssel und Platzhalter. Danach im CHANGELOG vermerken; heute weist nur der CHANGELOG (0.3.0) darauf hin, die README nicht. | U/C | app-language |
@@ -32,6 +32,9 @@ Gerät: **A8** = Audio 8 DJ (1. Gen., caiaq, PID `1978`), der einzige Treiber he
 | 22 | 🟡 | Messung | A8 | Benchmark zweites Interface im Leerlauf | `a8dj-benchmark --mode simple` mit dem zweiten Audio 8 DJ ohne Last wiederholen. Der `quick`-Lauf vom 2026-12-13 lief unter Last und ist nicht verwertbar (Empfehlung `safe`, siehe Testfall unten). | U | Testfall 2026-12-13 |
 | 23 | 🟡 | Code | A8 | „hardware path“ nur bei verlässlicher Messung | `a8dj-loopback` meldete -3 / -7 Frames bei Korrelation 0,56 / 0,47; die App bietet den Mittelwert (ca. -52 µs) als HW-Latenz an. Erst dreimal `a8dj-loopback --out 1 --in 5 --seconds 10 \| grep "hardware path"` (U): streut der Lag, Zeile nur bei Korrelation ≥ ca. 0,8 und Lag ≥ 0 ausgeben, sonst „not measured, unreliable“ (C). Schwelle geschätzt. | U/C | Testfall 2026-12-13 |
 | 24 | ⏳ | Hardware-Test | A8 | Mikrofon-Freigabe und Cmd+A/C (0.3.2) | Loopback-Test aus der App fragt nach Mikrofonzugriff und zeigt danach Signal; Cmd+A/C im Diagnostics-Ausgabefeld und in den Eingabefeldern. Mic-Freigabe mit dem zweiten Interface bestätigt, Cmd+A/C offen. | U | Testfall 2026-12-13 |
+| 25 | 🟡 | Code | – | Tests ohne festes `/tmp` | `tests/midi_transport_test.c` legt sein Verzeichnis fest unter `/tmp` an; `$TMPDIR` nutzen, damit `make test` auch in Sandboxen läuft. | C | Release 0.3.2 |
+| 26 | 🟡 | Idee | A8 | Benchmark erkennt Last | Lücken über etwa 10 ms („Largest gap“) sind Scheduler-Aussetzer, keine Latenzfrage. Dann im Report warnen („Rechner unter Last, im Leerlauf wiederholen“) und keine Empfehlung daraus ableiten. Schwelle aus Reports bestimmen. | C | Testfall 2026-12-13 |
+| 27 | 🟡 | Doku | – | Release ohne GitHub Actions | `docs/releasing.md`: wenn Actions nicht laufen, lokal `make release` auf dem Tag-Stand (sauberer Baum), `shasum -c`, Notes per awk aus dem CHANGELOG und `gh release create --verify-tag`; den Release-Workflow danach nicht neu starten. So lief 0.3.2. | C | Release 0.3.2 |
 
 ## Testfall: zweites Interface, Rechner unter Last (2026-12-13)
 
