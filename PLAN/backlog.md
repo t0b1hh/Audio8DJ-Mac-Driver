@@ -29,6 +29,21 @@ Gerät: **A8** = Audio 8 DJ (1. Gen., caiaq, PID `1978`), der einzige Treiber he
 | 19 | 🟡 | Hardware-Test | A8 | Config nach dem Benchmark | Nach einem Lauf und nach Ctrl-C ist `/Users/Shared/audio8dj.conf` byte-gleich (`cmp` gegen eine Kopie). | U | benchmark |
 | 20 | 🟡 | Übersetzung | – | Japanisch gegenlesen | `app/Resources/ja.lproj/Localizable.strings`, `docs/app.ja.md`, `README.ja.md` und die Alt-Texte von jemandem mit Japanisch-Kenntnissen prüfen lassen (z. B. Issue mit `help wanted`). `tests/localization_test.swift` prüft Schlüssel und Platzhalter. Danach im CHANGELOG vermerken; heute weist nur der CHANGELOG (0.3.0) darauf hin, die README nicht. | U/C | app-language |
 | 21 | 🟡 | Idee | A8 | Zwischenstufe als Preset | Gewinnt in den Benchmark-Reports mehrerer Macs regelmäßig eine Zwischenstufe (z. B. `low in_nbuf=6`), wird sie ein eigenes Preset in `ApplyPreset`, `a8dj-ctl latency` und `ConfigFile.swift`. Name offen. | C | benchmark, „Später“ |
+| 22 | 🟡 | Messung | A8 | Benchmark zweites Interface im Leerlauf | `a8dj-benchmark --mode simple` mit dem zweiten Audio 8 DJ ohne Last wiederholen. Der `quick`-Lauf vom 2026-12-13 lief unter Last und ist nicht verwertbar (Empfehlung `safe`, siehe Testfall unten). | U | Testfall 2026-12-13 |
+| 23 | 🟡 | Code | A8 | „hardware path“ nur bei verlässlicher Messung | `a8dj-loopback` meldete -3 / -7 Frames bei Korrelation 0,56 / 0,47; die App bietet den Mittelwert (ca. -52 µs) als HW-Latenz an. Erst dreimal `a8dj-loopback --out 1 --in 5 --seconds 10 \| grep "hardware path"` (U): streut der Lag, Zeile nur bei Korrelation ≥ ca. 0,8 und Lag ≥ 0 ausgeben, sonst „not measured, unreliable“ (C). Schwelle geschätzt. | U/C | Testfall 2026-12-13 |
+| 24 | ⏳ | Hardware-Test | A8 | Mikrofon-Freigabe und Cmd+A/C (0.3.2) | Loopback-Test aus der App fragt nach Mikrofonzugriff und zeigt danach Signal; Cmd+A/C im Diagnostics-Ausgabefeld und in den Eingabefeldern. Mic-Freigabe mit dem zweiten Interface bestätigt, Cmd+A/C offen. | U | Testfall 2026-12-13 |
+
+## Testfall: zweites Interface, Rechner unter Last (2026-12-13)
+
+M3 Pro, macOS 15.7.5, zweites Audio 8 DJ, Branch `hn/0.3.2`. Learnings:
+
+- **Nullen am Eingang sind kein Kabelproblem.** `input peak -240.0 dBFS` heißt exakt 0, ein analoger Eingang rauscht immer. Ursache war die fehlende Mikrofon-Freigabe: Ohne `NSMicrophoneUsageDescription` liefert macOS der App und den von ihr gestarteten Tools (`a8dj-loopback`, `a8dj-benchmark`) stumm Nullen, ohne zu fragen. Im Terminal fiel das nie auf, weil das Terminal die Freigabe hat. Das `nan` im Frequenzgang war nur die Folge (0/0); es kam auch mit dem ersten Interface, der App-Loopback-Test hatte also nie Signal. Behoben in 0.3.2. Ad-hoc-Signatur: macOS fragt nach jedem neuen Build eventuell erneut.
+- **Ohne Signal hätte die App 0 ms als HW-Latenz übernommen.** `a8dj-loopback` meldet ohne Signal jetzt „not measured“ statt `0 frames` und `nan`.
+- **Last verfälscht Benchmark und Loopback.** Gleicher Rechner, kurz hintereinander: `make hwtest` mit `low` alles PASS, 0 Dropouts; `a8dj-benchmark --mode quick` dagegen 15 Resyncs bei `low`, 2 bei `mid`, Lücken von 14–24 ms und Empfehlung `safe`. Lücken über etwa 10 ms sind Scheduler-Aussetzer, nicht die Latenz-Einstellung. Ein einzelner Null-Block im App-Loopback (Route 1/2, t = 14,2 s, `max level change -240 dB`, `missing blocks 0`) gehört in dieselbe Kategorie.
+- **Faustregel:** Widersprechen sich hwtest und Benchmark, oder schwankt eine Einstellung zwischen 1-min- und 3-min-Lauf (hier `1 ms × 5`: sauber, dann 6 Resyncs), zuerst die Last prüfen und im Leerlauf wiederholen, bevor ein Preset geändert oder im Driver gesucht wird.
+- **„hardware path“ ist kein Messwert, auf den man sich verlassen kann:** negative Frames und Korrelation unter 0,6 auf beiden Routen. hwtest und Benchmark werten ihn bewusst nicht aus, die App schon (#23).
+- Round Trip App 8,2 ms vs. hwtest 9,5 ms ist kein Widerspruch: App mit `--buffer 32`, hwtest mit Standard-Buffer 64.
+- Frequenzgang des zweiten Interfaces: 30 Hz–23 kHz innerhalb -0,9 dB, Kohärenz 1,000; Pegel beider Eingänge eines Paars innerhalb 0,4 dB.
 
 ## Eigene Pläne (größere Vorhaben)
 

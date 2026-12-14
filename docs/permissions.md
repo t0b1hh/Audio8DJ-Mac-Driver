@@ -16,6 +16,8 @@ launchctl print "gui/$(id -u)/de.hn-worx.a8dj.midid"
 
 Recording apps may need Microphone access under Privacy & Security; grant it to your DAW.
 
+The menu bar app asks for Microphone access the first time its loopback test or benchmark runs; allow it, otherwise macOS hands the inputs over as silence (`input peak -240.0 dBFS`). Ad-hoc signed builds may ask again after an update. In the Terminal, `a8dj-loopback` and `a8dj-benchmark` use the Terminal's permission.
+
 The menu bar app's "start at login" option writes `~/Library/LaunchAgents/de.hn-worx.a8dj.app.plist`.
 
 This is a HAL plug-in, not a kernel or DriverKit extension: no reduced boot security, SIP changes or Full Disk Access are needed.
